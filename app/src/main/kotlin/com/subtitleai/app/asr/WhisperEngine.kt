@@ -42,7 +42,7 @@ class WhisperEngine(dir: File, private val threads: Int) : SpeechEngine {
             setIntraOpNumThreads(threads)
             setInterOpNumThreads(1)
             // Không "spin" khi rảnh: tiết kiệm pin, giảm nóng máy.
-            addConfiguration("session.intra_op.allow_spinning", "0")
+            addConfigEntry("session.intra_op.allow_spinning", "0")
         }
         enc = env.createSession(File(dir, "encoder.onnx").absolutePath, opts())
         dec = env.createSession(File(dir, "decoder.onnx").absolutePath, opts())

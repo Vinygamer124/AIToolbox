@@ -19,7 +19,7 @@ class CtcEngine(dir: File, private val threads: Int) : SpeechEngine {
     init {
         session = env.createSession(File(dir, "model.onnx").absolutePath, OrtSession.SessionOptions().apply {
             setIntraOpNumThreads(threads); setInterOpNumThreads(1)
-            addConfiguration("session.intra_op.allow_spinning", "0")
+            addConfigEntry("session.intra_op.allow_spinning", "0")
         })
         val v = JSONObject(File(dir, "vocab.json").readText())
         val arr = Array(v.length()) { "" }

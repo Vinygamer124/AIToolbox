@@ -1,0 +1,4 @@
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**
+-keep class androidx.media3.** { *; }
+-dontwarn androidx.media3.**

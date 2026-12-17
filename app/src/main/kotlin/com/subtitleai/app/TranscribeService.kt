@@ -129,7 +129,7 @@ class TranscribeService : Service() {
             set { it.copy(phase = Phase.LOADING, progress = 0f, message = "Nạp mô hình ${spec.name}…") }
             update("Nạp mô hình…", 0)
             engine = when (spec.kind) {
-                EngineKind.WHISPER -> WhisperEngine(store.dir(spec), threads)
+                EngineKind.WHISPER -> WhisperEngine(store.dir(spec), threads, spec.multilingual, prefs.lang)
                 EngineKind.CTC -> CtcEngine(store.dir(spec), threads)
             }
             pcm = PcmFile(pcmFile)

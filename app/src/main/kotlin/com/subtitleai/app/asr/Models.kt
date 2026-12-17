@@ -17,6 +17,7 @@ data class ModelSpec(
     val files: List<ModelFile>,
     val sizeMb: Int,
     val speedHint: String,
+    val multilingual: Boolean = false,
 ) {
     fun url(f: ModelFile) = "https://huggingface.co/$repo/resolve/main/${f.remote}"
 }
@@ -51,6 +52,14 @@ object ModelCatalog {
             EngineKind.CTC, "Xenova/wav2vec2-base-960h",
             listOf(ModelFile("onnx/model_quantized.onnx", "model.onnx"), ModelFile("vocab.json", "vocab.json")),
             96, "⚡⚡"
+        ),
+        ModelSpec(
+            "whisper-base-multi", "Whisper Base (đa ngữ) – Tiếng Việt", "Hỗ trợ tiếng Việt và câu pha tiếng Anh. Nhanh nhưng độ chính xác tiếng Việt ở mức khá.",
+            EngineKind.WHISPER, "Xenova/whisper-base", whisperFiles(), 80, "⚡⚡⚡", true
+        ),
+        ModelSpec(
+            "whisper-small-multi", "Whisper Small (đa ngữ) – Tiếng Việt", "Khuyên dùng cho tiếng Việt: chính xác hơn rõ rệt, chậm và nóng máy hơn. Nên cắm sạc.",
+            EngineKind.WHISPER, "Xenova/whisper-small", whisperFiles(), 250, "⚡", true
         ),
     )
 

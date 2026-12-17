@@ -258,7 +258,7 @@ private fun ModelsScreen(vm: MainViewModel) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("Mô hình ONNX", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Chỉ tiếng Anh · bản int8 từ Hugging Face · tải một lần, dùng offline.",
+            Text("Bản int8 từ Hugging Face (tiếng Anh + đa ngữ có tiếng Việt) · tải một lần, dùng offline.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(ModelCatalog.all) { m -> ModelCard(vm, m, m.id in installed, dls[m.id], sel == m.id) }
@@ -307,7 +307,18 @@ private fun ModelCard(vm: MainViewModel, m: ModelSpec, installed: Boolean, dl: c
 private fun SettingsScreen(vm: MainViewModel) {
     val (threads, thermal, maxLine) = vm.settings.collectAsStateWithLifecycle().value
     val psize by vm.previewSize.collectAsStateWithLifecycle()
+    val lang by vm.lang.collectAsStateWithLifecycle()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            SettingCard("Ngôn ngữ (mô hình đa ngữ)", "Áp dụng cho Whisper đa ngữ. Chọn Tiếng Việt nếu người nói pha tiếng Anh: từ tiếng Anh vẫn được nhận ra.") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(lang == "vi", { vm.setLang("vi") }); Text("Tiếng Việt (pha Anh)")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(lang == "auto", { vm.setLang("auto") }); Text("Tự nhận diện")
+                }
+            }
+        }
         item { Text("Hiệu năng", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
         item {
             SettingCard("Số luồng CPU: $threads", "Nhiều luồng = nhanh hơn nhưng nóng và hao pin hơn. Mặc định ~ nửa số nhân.") {

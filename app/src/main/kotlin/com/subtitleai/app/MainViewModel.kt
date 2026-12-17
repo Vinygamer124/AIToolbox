@@ -49,6 +49,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _settings = MutableStateFlow(Triple(prefs.threads, prefs.thermalThrottle, prefs.maxLine))
     val settings = _settings.asStateFlow()
+    private val _lang = MutableStateFlow(prefs.lang)
+    val lang = _lang.asStateFlow()
+    fun setLang(v: String) { prefs.lang = v; _lang.value = v }
+
     private val _previewSize = MutableStateFlow(prefs.previewSize)
     val previewSize = _previewSize.asStateFlow()
 

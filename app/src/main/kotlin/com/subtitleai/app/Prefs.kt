@@ -19,6 +19,11 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("thermal", true)
         set(v) = sp.edit().putBoolean("thermal", v).apply()
 
+    /** "vi" = ép tiếng Việt (nghe được cả từ tiếng Anh xen vào), "auto" = tự nhận diện. Chỉ áp dụng cho mô hình đa ngữ. */
+    var lang: String
+        get() = sp.getString("lang", "vi") ?: "vi"
+        set(v) = sp.edit().putString("lang", v).apply()
+
     var maxLine: Int
         get() = sp.getInt("maxLine", 42)
         set(v) = sp.edit().putInt("maxLine", v).apply()

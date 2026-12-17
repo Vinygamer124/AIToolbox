@@ -16,15 +16,22 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /** Whisper *.en (ONNX, encoder + decoder_model_merged có KV-cache), giải mã greedy với token thời gian. */
-class WhisperEngine(dir: File, private val threads: Int) : SpeechEngine {
+class WhisperEngine(
+    dir: File, private val threads: Int,
+    private val multi: Boolean = false, private val lang: String = "vi",
+) : SpeechEngine {
     private companion object {
-        const val EOT = 50256
-        const val SOT = 50257
-        const val NO_TS = 50362
-        const val TS_BEGIN = 50363
         const val MAX_TOKENS = 220
         const val WINDOW = WhisperMel.CHUNK
     }
+
+    // Bản .en: vocab 51864; bản đa ngữ: 51865 (thêm 99 token ngôn ngữ + task).
+    private val EOT = if (multi) 50257 else 50256
+    private val SOT = EOT + 1
+    private val TS_BEGIN = if (multi) 50364 else 50363
+    private val LANG_BASE = 50259
+    private val TRANSCRIBE = 50359
+    private var langTok = if (lang == "vi") LANG_BASE + 19 else -1   // <|vi|>; -1 = tự nhận diện
 
     private val env = OrtEnvironment.getEnvironment()
     private val enc: OrtSession
@@ -126,7 +133,8 @@ class WhisperEngine(dir: File, private val threads: Int) : SpeechEngine {
         val decKv = HashMap<String, OnnxTensor>()
         try {
             var step = 0
-            var cur = longArrayOf(SOT.toLong())
+            if (multi && langTok < 0) langTok = detectLanguage(hidden)
+            var cur = if (multi) longArrayOf(SOT.toLong(), langTok.toLong(), TRANSCRIBE.toLong()) else longArrayOf(SOT.toLong())
             while (step < MAX_TOKENS && !shouldStop()) {
                 val inputs = HashMap<String, OnnxTensor>()
                 val temp = ArrayList<OnnxTensor>()
@@ -177,6 +185,26 @@ class WhisperEngine(dir: File, private val threads: Int) : SpeechEngine {
             encRes.close()
         }
         return parse(gen, validSec)
+    }
+
+    /** Chạy decoder 1 bước với [SOT] và chọn token ngôn ngữ có logit cao nhất. */
+    private fun detectLanguage(hidden: OnnxTensor): Int {
+        val temp = ArrayList<OnnxTensor>()
+        val inputs = HashMap<String, OnnxTensor>()
+        inputs["input_ids"] = OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(SOT.toLong())), longArrayOf(1, 1)).also { temp += it }
+        inputs["encoder_hidden_states"] = hidden
+        for (nm in pastNames) {
+            val sh = pastShape[nm]!!
+            inputs[nm] = OnnxTensor.createTensor(env, FloatBuffer.allocate(0), longArrayOf(1, sh[1], 0, sh[3])).also { temp += it }
+        }
+        if (hasCacheFlag) inputs["use_cache_branch"] = OnnxTensor.createTensor(env, booleanArrayOf(false)).also { temp += it }
+        val res = dec.run(inputs)
+        temp.forEach { it.close() }
+        val fb = (res.get("logits").get() as OnnxTensor).floatBuffer
+        var best = LANG_BASE + 19; var bv = -Float.MAX_VALUE
+        for (i in LANG_BASE until LANG_BASE + 99) { val v = fb.get(i); if (v > bv) { bv = v; best = i } }
+        res.close()
+        return best
     }
 
     private fun isLooping(g: List<Int>): Boolean {

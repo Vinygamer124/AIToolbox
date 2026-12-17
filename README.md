@@ -3,7 +3,7 @@
 Ứng dụng Android tạo **phụ đề tiếng Anh (.srt)** cho video, chạy **hoàn toàn offline** trên điện thoại bằng ONNX Runtime.
 Giao diện Material 3 (Jetpack Compose), có xem thử phụ đề trực tiếp trên video.
 
-## Mô hình (chỉ tiếng Anh, int8, tải từ Hugging Face trong app)
+## Mô hình (int8, tải từ Hugging Face trong app)
 
 | Mô hình | Repo | Loại | Dung lượng (xấp xỉ) |
 |---|---|---|---|
@@ -11,6 +11,8 @@ Giao diện Material 3 (Jetpack Compose), có xem thử phụ đề trực tiế
 | Whisper Base.en | `Xenova/whisper-base.en` | Whisper | ~80 MB |
 | Whisper Small.en | `Xenova/whisper-small.en` | Whisper | ~250 MB |
 | Distil-Whisper Small.en | `onnx-community/distil-small.en` | Whisper | ~130 MB |
+| Whisper Base (đa ngữ) | `Xenova/whisper-base` | Whisper, **có tiếng Việt** | ~80 MB |
+| Whisper Small (đa ngữ) | `Xenova/whisper-small` | Whisper, **có tiếng Việt** | ~250 MB |
 | Wav2Vec2 Base 960h | `Xenova/wav2vec2-base-960h` | CTC, mốc thời gian từng từ | ~96 MB |
 
 Whisper cho câu có dấu câu + timestamp theo đoạn; Wav2Vec2 (CTC) cho mốc thời gian từng từ nhưng không có dấu câu.
@@ -43,5 +45,5 @@ Nếu repo công khai và bạn muốn app thật, hãy tự tạo keystore riê
 
 ## Giới hạn đã biết
 
-- Chỉ tiếng Anh. Thời gian theo cửa sổ 30 s của Whisper nên có thể lệch vài trăm ms.
+- Tiếng Việt chỉ có ở 2 mô hình đa ngữ (nên dùng Small). Thời gian theo cửa sổ 30 s của Whisper nên có thể lệch vài trăm ms.
 - Mô hình Small chậm trên máy yếu; nên dùng Tiny/Base cho video dài.

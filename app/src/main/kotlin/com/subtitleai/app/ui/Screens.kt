@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Save
@@ -68,6 +69,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.subtitleai.app.MainViewModel
 import com.subtitleai.app.Phase
+import com.subtitleai.app.SepPhase
 import com.subtitleai.app.asr.ModelCatalog
 import com.subtitleai.app.asr.ModelSpec
 
@@ -88,15 +90,17 @@ fun AppRoot(vm: MainViewModel) {
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Rounded.Subtitles, null) }, label = { Text("Phụ đề") })
-                NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Rounded.Memory, null) }, label = { Text("Mô hình") })
-                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Rounded.Settings, null) }, label = { Text("Hiệu năng") })
+                NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Rounded.GraphicEq, null) }, label = { Text("Tách âm") })
+                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Rounded.Memory, null) }, label = { Text("Mô hình") })
+                NavigationBarItem(tab == 3, { tab = 3 }, { Icon(Icons.Rounded.Settings, null) }, label = { Text("Hiệu năng") })
             }
         }
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             when (tab) {
-                0 -> HomeScreen(vm) { tab = 1 }
-                1 -> ModelsScreen(vm)
+                0 -> HomeScreen(vm) { tab = 2 }
+                1 -> SeparateScreen(vm) { tab = 0 }
+                2 -> ModelsScreen(vm)
                 else -> SettingsScreen(vm)
             }
         }
@@ -120,7 +124,9 @@ private fun HomeScreen(vm: MainViewModel, goModels: () -> Unit) {
     val askNotif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.startJob() }
 
     val running = job.phase == Phase.EXTRACT || job.phase == Phase.LOADING || job.phase == Phase.RUNNING
-    val ready = video != null && modelId != null && modelId in installed && !running
+    val sepJob by vm.sepJob.collectAsStateWithLifecycle()
+    val sepBusy = sepJob.phase == SepPhase.DECODE || sepJob.phase == SepPhase.LOADING || sepJob.phase == SepPhase.RUNNING
+    val ready = video != null && modelId != null && modelId in installed && !running && !sepBusy
     val hasResult = job.phase == Phase.DONE || (job.phase == Phase.IDLE && saved.isNotEmpty())
 
     LazyColumn(
@@ -184,7 +190,7 @@ private fun HomeScreen(vm: MainViewModel, goModels: () -> Unit) {
                     containerColor = if (ready) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                 ) {
                     Icon(Icons.Rounded.Subtitles, null); Spacer(Modifier.width(8.dp))
-                    Text(if (ready) "Tạo phụ đề" else "Chọn video và mô hình")
+                    Text(if (ready) "Tạo phụ đề" else if (sepBusy) "Đang tách âm — chờ xong" else "Chọn video và mô hình")
                 }
             }
         }

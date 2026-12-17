@@ -11,8 +11,12 @@ import com.subtitleai.app.asr.Cue
 import com.subtitleai.app.asr.ModelCatalog
 import com.subtitleai.app.asr.ModelSpec
 import com.subtitleai.app.asr.ModelStore
+import com.subtitleai.app.asr.RemoteModel
+import com.subtitleai.app.sep.SepCatalog
+import com.subtitleai.app.sep.SepModelSpec
 import com.subtitleai.app.asr.Srt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job as CJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,7 +33,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val job: StateFlow<Job> = JobState.job
 
-    private val _installed = MutableStateFlow(ModelCatalog.all.filter { store.isInstalled(it) }.map { it.id }.toSet())
+    private val _installed = MutableStateFlow(
+        (ModelCatalog.all + SepCatalog.all).filter { store.isInstalled(it) }.map { it.id }.toSet()
+    )
     val installed = _installed.asStateFlow()
     private val _dl = MutableStateFlow<Map<String, Dl>>(emptyMap())
     val downloads = _dl.asStateFlow()
@@ -74,10 +80,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun pickVideo(uri: Uri) {
         val ctx = getApplication<Application>()
         runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        setVideo(uri, displayName(uri) ?: "video")
+    }
+
+    private fun displayName(uri: Uri): String? =
+        runCatching {
+            getApplication<Application>().contentResolver.query(uri, null, null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(it.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
+            }
+        }.getOrNull()
+
+    private fun setVideo(uri: Uri, name: String) {
+        val ctx = getApplication<Application>()
         _video.value = uri
-        val name = ctx.contentResolver.query(uri, null, null, null, null)?.use {
-            if (it.moveToFirst()) it.getString(it.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
-        } ?: "video"
         _videoName.value = name
         prefs.lastVideoUri = uri.toString(); prefs.lastVideoName = name
         savedCues.value = emptyList()
@@ -97,7 +112,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cancelJob() { JobState.cancel = true }
 
-    fun download(spec: ModelSpec) {
+    fun download(spec: RemoteModel) {
         if (dlJobs[spec.id]?.isActive == true) return
         dlCancel.remove(spec.id)
         _dl.update { it + (spec.id to Dl(0f, true)) }
@@ -106,19 +121,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 store.download(spec, { spec.id in dlCancel }) { p -> _dl.update { it + (spec.id to Dl(p, true)) } }
                 _installed.update { it + spec.id }
                 _dl.update { it - spec.id }
-                if (_model.value == null) selectModel(spec.id)
+                if (spec is ModelSpec && _model.value == null) selectModel(spec.id)
+                if (spec is SepModelSpec && _sepModel.value == null) selectSepModel(spec.id)
             } catch (e: Throwable) {
                 _dl.update { it + (spec.id to Dl(0f, false, e.message ?: "Lỗi tải")) }
             }
         }
     }
 
-    fun cancelDownload(spec: ModelSpec) { dlCancel += spec.id }
+    fun cancelDownload(spec: RemoteModel) { dlCancel += spec.id }
 
-    fun deleteModel(spec: ModelSpec) {
+    fun deleteModel(spec: RemoteModel) {
         store.delete(spec)
         _installed.update { it - spec.id }
         if (_model.value == spec.id) { _model.value = null; prefs.modelId = null }
+        if (_sepModel.value == spec.id) { _sepModel.value = null; prefs.sepModelId = null }
     }
 
     fun setThreads(v: Int) { prefs.threads = v; _settings.update { it.copy(first = v) } }
@@ -149,5 +166,87 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun suggestedName(): String {
         val base = (_videoName.value ?: "subtitles").substringBeforeLast('.')
         return "$base.srt"
+    }
+
+    // ===================== TÁCH GIỌNG / NHẠC =====================
+    val sepJob: StateFlow<SepJob> = SepState.job
+
+    private val _sepModel = MutableStateFlow(prefs.sepModelId)
+    val sepModel = _sepModel.asStateFlow()
+    private val _sepOutput = MutableStateFlow(prefs.sepOutput)
+    val sepOutput = _sepOutput.asStateFlow()
+    private val _sepDenoise = MutableStateFlow(prefs.sepDenoise)
+    val sepDenoise = _sepDenoise.asStateFlow()
+    private val _sepInput = MutableStateFlow(prefs.sepUri?.let(Uri::parse))
+    val sepInput = _sepInput.asStateFlow()
+    private val _sepName = MutableStateFlow(prefs.sepName)
+    val sepName = _sepName.asStateFlow()
+
+    init {
+        // Khôi phục kết quả tách lần trước (nếu file còn) để nghe/lưu lại sau khi mở app.
+        if (SepState.job.value.phase == SepPhase.IDLE) {
+            val dir = SeparateService.outDir(app)
+            val outs = ArrayList<SepOutput>()
+            dir.listFiles()?.sortedBy { it.name }?.forEach { f ->
+                if (f.name.endsWith("_giong.wav")) outs += SepOutput("vocal", "Giọng", f.absolutePath)
+                else if (f.name.endsWith("_nhac.wav")) outs += SepOutput("music", "Nhạc", f.absolutePath)
+            }
+            if (outs.isNotEmpty()) SepState.job.value = SepJob(SepPhase.DONE, 1f, "Kết quả lần trước", outputs = outs)
+        }
+    }
+
+    fun pickSepInput(uri: Uri) {
+        val ctx = getApplication<Application>()
+        runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        val name = displayName(uri) ?: "audio"
+        _sepInput.value = uri; _sepName.value = name
+        prefs.sepUri = uri.toString(); prefs.sepName = name
+        SeparateService.outDir(ctx).deleteRecursively()
+        SepState.job.value = SepJob()
+    }
+
+    fun selectSepModel(id: String) { _sepModel.value = id; prefs.sepModelId = id }
+    fun setSepOutput(v: String) { _sepOutput.value = v; prefs.sepOutput = v }
+    fun setSepDenoise(v: Boolean) { _sepDenoise.value = v; prefs.sepDenoise = v }
+
+    fun startSep() {
+        val uri = _sepInput.value ?: return
+        val id = _sepModel.value ?: return
+        SepState.job.value = SepJob(SepPhase.DECODE, 0f, "Bắt đầu…")
+        SeparateService.start(getApplication(), uri, id, _sepName.value ?: "audio")
+    }
+
+    fun cancelSep() { SepState.cancel = true }
+
+    private fun stemUri(path: String): Uri {
+        val ctx = getApplication<Application>()
+        return FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", File(path))
+    }
+
+    fun shareStem(path: String): Intent =
+        Intent.createChooser(
+            Intent(Intent.ACTION_SEND).setType("audio/wav")
+                .putExtra(Intent.EXTRA_STREAM, stemUri(path)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+            "Chia sẻ"
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun suggestedStemName(path: String) = File(path).name
+
+    /** Chép file WAV ra vị trí người dùng chọn (chạy nền vì file có thể vài chục MB). */
+    fun saveStem(path: String, dest: Uri) {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = runCatching {
+                ctx.contentResolver.openOutputStream(dest)?.use { out -> File(path).inputStream().use { it.copyTo(out) } }
+            }.isSuccess
+            withContext(Dispatchers.Main) {
+                android.widget.Toast.makeText(ctx, if (ok) "Đã lưu" else "Không lưu được", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    /** Dùng giọng đã tách làm nguồn tạo phụ đề (ít nhạc nền ⇒ nhận dạng chính xác hơn). */
+    fun useForSubtitles(path: String) {
+        setVideo(stemUri(path), File(path).name)
     }
 }

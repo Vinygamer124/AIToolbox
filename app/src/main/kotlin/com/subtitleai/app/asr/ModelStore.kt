@@ -9,15 +9,15 @@ import java.net.URL
 class ModelStore(ctx: Context) {
     private val root = File(ctx.filesDir, "models").apply { mkdirs() }
 
-    fun dir(spec: ModelSpec) = File(root, spec.id)
+    fun dir(spec: RemoteModel) = File(root, spec.id)
 
-    fun isInstalled(spec: ModelSpec) =
+    fun isInstalled(spec: RemoteModel) =
         spec.files.all { File(dir(spec), it.local).let { f -> f.exists() && f.length() > 0 } }
 
-    fun delete(spec: ModelSpec) { dir(spec).deleteRecursively() }
+    fun delete(spec: RemoteModel) { dir(spec).deleteRecursively() }
 
     /** Tải có thể nối tiếp (resume) bằng file .part. onProgress: 0..1 */
-    fun download(spec: ModelSpec, shouldStop: () -> Boolean, onProgress: (Float) -> Unit) {
+    fun download(spec: RemoteModel, shouldStop: () -> Boolean, onProgress: (Float) -> Unit) {
         val d = dir(spec).apply { mkdirs() }
         // Trọng số tiến độ: file onnx lớn chiếm gần hết.
         val weights = spec.files.map { if (it.local.endsWith(".onnx")) 1.0 else 0.01 }

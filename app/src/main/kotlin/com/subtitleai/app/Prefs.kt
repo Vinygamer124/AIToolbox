@@ -40,5 +40,27 @@ class Prefs(ctx: Context) {
         get() = sp.getString("lastName", null)
         set(v) = sp.edit().putString("lastName", v).apply()
 
+    // ---- Tách giọng / nhạc ----
+    var sepModelId: String?
+        get() = sp.getString("sepModel", null)
+        set(v) = sp.edit().putString("sepModel", v).apply()
+
+    /** "both" | "vocal" | "music" */
+    var sepOutput: String
+        get() = sp.getString("sepOutput", "both") ?: "both"
+        set(v) = sp.edit().putString("sepOutput", v).apply()
+
+    var sepDenoise: Boolean
+        get() = sp.getBoolean("sepDenoise", false)
+        set(v) = sp.edit().putBoolean("sepDenoise", v).apply()
+
+    var sepUri: String?
+        get() = sp.getString("sepUri", null)
+        set(v) = sp.edit().putString("sepUri", v).apply()
+
+    var sepName: String?
+        get() = sp.getString("sepName", null)
+        set(v) = sp.edit().putString("sepName", v).apply()
+
     val maxThreads get() = cores
 }

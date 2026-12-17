@@ -1,6 +1,6 @@
 # Subtitle AI
 
-Ứng dụng Android tạo **phụ đề tiếng Anh (.srt)** cho video, chạy **hoàn toàn offline** trên điện thoại bằng ONNX Runtime.
+Ứng dụng Android tạo **phụ đề tiếng Anh (.srt)** cho video và **tách giọng / nhạc**, chạy **hoàn toàn offline** trên điện thoại bằng ONNX Runtime.
 Giao diện Material 3 (Jetpack Compose), có xem thử phụ đề trực tiếp trên video.
 
 ## Mô hình (int8, tải từ Hugging Face trong app)
@@ -23,6 +23,30 @@ Whisper cho câu có dấu câu + timestamp theo đoạn; Wav2Vec2 (CTC) cho m�
 2. Cắt cửa sổ 30 s (Whisper) hoặc 20 s (CTC), log-mel (Whisper), chạy ONNX Runtime.
 3. Gom thành cue, tách câu dài, ngắt dòng, ghi `.srt`.
 4. Xem thử: ExoPlayer + lớp phụ đề; bấm dòng để tua.
+
+## Tách giọng / nhạc (tab "Tách âm")
+
+Chọn file nhạc hoặc video → chọn mô hình → chọn lấy **Giọng**, **Nhạc** hay **Cả hai** → xuất `.wav` stereo 44,1 kHz (nghe thử, lưu, chia sẻ).
+Nút **"Tạo phụ đề từ giọng này"** chuyển thẳng giọng đã tách sang tab Phụ đề (ít nhạc nền ⇒ nhận dạng đúng hơn).
+
+| Mô hình | Repo | Stem chính | Dung lượng | n_fft / dim_f |
+|---|---|---|---|---|
+| UVR-MDX-NET Voc FT | `masszhou/mdxnet` | Giọng | ~67 MB | 7680 / 3072 |
+| UVR-MDX-NET Inst HQ 3 | `masszhou/mdxnet` | Nhạc | ~67 MB | 6144 / 3072 |
+| UVR-MDX-NET Karaoke 2 | `masszhou/mdxnet` | Nhạc + giọng bè (bỏ giọng chính) | ~53 MB | 5120 / 2048 |
+| UVR-MDX-NET 1 (nhẹ) | `Brizm/audio-models` | Giọng | ~30 MB | 6144 / 2048 (*) |
+
+(*) Bản nhẹ dùng thông số mặc định của MDX-Net gốc, chưa đối chiếu với `model_data.json` — nếu kết quả lạ thì dùng bản khác.
+Thông số ba bản đầu lấy từ `model_data.json` nằm cạnh mô hình trong repo `masszhou/mdxnet`.
+
+Quy trình (giống UVR): giải mã → PCM stereo 44,1 kHz ra file tạm → cắt khối `1024·(256−1)` mẫu → STFT (Hann, hop 1024, đệm reflect) →
+ONNX nhận `[1,4,dim_f,256]` → iSTFT → bỏ `n_fft/2` mẫu mỗi đầu khối → ghi WAV theo luồng (bài dài vẫn không tốn RAM).
+Mỗi mô hình chỉ tạo trực tiếp MỘT stem; stem còn lại suy ra bằng phép trừ trong miền sóng, từng mẫu:
+`Nhạc = Gốc − Giọng` (mô hình ra giọng) hoặc `Giọng = Gốc − Nhạc` (mô hình ra nhạc), với stem chính đã nhân hệ số `compensate`.
+Vì vậy chọn "Giọng", "Nhạc" hay "Cả hai" đều dùng được với mọi mô hình, và Giọng + Nhạc luôn cộng lại đúng bản gốc. "Giảm nhiễu" chạy mô hình hai lần (±phổ) và lấy trung bình.
+STFT dùng FFT hỗn hợp radix 2/3/4/5 tự viết (n_fft của MDX-Net không phải luỹ thừa của 2), chạy song song trên nhiều luồng.
+
+Thêm mô hình MDX-Net khác: thêm một dòng vào `SepCatalog` (`sep/SepModels.kt`) với `n_fft`, `dim_f`, `compensate`, stem chính — lấy từ `model_data.json` của UVR.
 
 ## Quản lý hiệu năng
 
@@ -47,3 +71,5 @@ Nếu repo công khai và bạn muốn app thật, hãy tự tạo keystore riê
 
 - Tiếng Việt chỉ có ở 2 mô hình đa ngữ (nên dùng Small). Thời gian theo cửa sổ 30 s của Whisper nên có thể lệch vài trăm ms.
 - Mô hình Small chậm trên máy yếu; nên dùng Tiny/Base cho video dài.
+- Mô hình tách âm 67 MB nặng và tốn RAM (ước tính vài GB lúc chạy, tuỳ máy); máy yếu nên dùng bản Karaoke 2 hoặc bản nhẹ. Hai tác vụ nặng (phụ đề / tách âm) không chạy cùng lúc.
+- Đầu ra tách âm là WAV 44,1 kHz 16-bit (khoảng 10 MB/phút mỗi stem); chưa có xuất AAC/MP3.

@@ -8,18 +8,25 @@ enum class EngineKind { WHISPER, CTC }
 
 data class ModelFile(val remote: String, val local: String)
 
+/** Thứ gì tải được từ Hugging Face về máy (mô hình nhận dạng giọng nói hoặc mô hình tách âm). */
+interface RemoteModel {
+    val id: String
+    val files: List<ModelFile>
+    fun url(f: ModelFile): String
+}
+
 data class ModelSpec(
-    val id: String,
+    override val id: String,
     val name: String,
     val desc: String,
     val kind: EngineKind,
     val repo: String,
-    val files: List<ModelFile>,
+    override val files: List<ModelFile>,
     val sizeMb: Int,
     val speedHint: String,
     val multilingual: Boolean = false,
-) {
-    fun url(f: ModelFile) = "https://huggingface.co/$repo/resolve/main/${f.remote}"
+) : RemoteModel {
+    override fun url(f: ModelFile) = "https://huggingface.co/$repo/resolve/main/${f.remote}"
 }
 
 private fun whisperFiles() = listOf(

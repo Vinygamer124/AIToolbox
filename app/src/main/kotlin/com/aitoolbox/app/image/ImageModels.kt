@@ -11,8 +11,8 @@ enum class ImageTask(val title: String, val hint: String) {
     MATTE("Xoá nền", "Tách chủ thể, nền trong suốt"),
     /** Ảnh vào → bản đồ độ sâu (gần = sáng). */
     DEPTH("Độ sâu", "Ước lượng khoảng cách gần / xa"),
-    /** Mô hình chỉ cho ra "công thức" chỉnh màu, chưa có bước áp dụng nên chưa chạy được. */
-    RETOUCH("Chỉnh màu", "Chưa chạy được"),
+    /** Mô hình cho ra "công thức" 21 tham số, app áp dụng lên ảnh gốc (xấp xỉ, chọn 1 trong 6 phong cách). */
+    RETOUCH("Chỉnh màu", "Tự chỉnh màu theo nội dung ảnh, 6 phong cách"),
 }
 
 /** Mô hình xử lý ảnh, tải từ Hugging Face. */
@@ -42,7 +42,7 @@ data class ImageModelSpec(
 ) : RemoteModel {
     override fun url(f: ModelFile) = "https://huggingface.co/$repo/resolve/main/${f.remote}"
 
-    val runnable: Boolean get() = task != ImageTask.RETOUCH
+    val runnable: Boolean get() = true
 }
 
 object ImageCatalog {
@@ -116,7 +116,7 @@ object ImageCatalog {
         // ---------------- Chỉnh màu (chưa chạy) ----------------
         ImageModelSpec(
             "img-adaptive-photo-6m", "AdaptivePhotoNet 6M",
-            "Cho ra \"công thức\" chỉnh màu (21 tham số) cho 6 phong cách. Tác giả chưa công bố công thức áp dụng nên app chưa chạy được — chỉ tải về trước.",
+            "Phân tích ảnh rồi cho ra \"công thức\" chỉnh màu 21 tham số (sáng, nhiệt độ màu, tương phản, đường cong, ám màu, bão hoà, vignette…), 6 phong cách. App tự áp công thức lên ảnh gốc theo cách xấp xỉ nên màu có thể khác bản demo của tác giả.",
             "Phitran21/AdaptivePhotoNet-6M-ONNX",
             listOf(ModelFile("adaptive_photo_mobile_int8_qdq.onnx", "adaptive_photo.onnx")),
             7, "⚡⚡⚡⚡",

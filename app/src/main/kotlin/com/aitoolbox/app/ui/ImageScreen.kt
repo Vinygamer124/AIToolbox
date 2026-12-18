@@ -56,7 +56,8 @@ import com.aitoolbox.app.MainViewModel
 import com.aitoolbox.app.image.ImageCatalog
 import com.aitoolbox.app.image.ImageTask
 
-private val TASKS = listOf(ImageTask.UPSCALE, ImageTask.MATTE, ImageTask.DEPTH)
+private val TASKS = listOf(ImageTask.UPSCALE, ImageTask.MATTE, ImageTask.DEPTH, ImageTask.RETOUCH)
+private val STYLES = listOf("Tự nhiên", "Rực rỡ", "Điện ảnh", "Chân dung", "Phim", "Trầm tối")
 
 @Composable
 fun ImageScreen(vm: MainViewModel, goModels: () -> Unit) {
@@ -75,6 +76,7 @@ fun ImageScreen(vm: MainViewModel, goModels: () -> Unit) {
 
     var taskName by rememberSaveable { mutableStateOf(ImageTask.UPSCALE.name) }
     val task = ImageTask.valueOf(taskName)
+    var style by rememberSaveable { mutableStateOf(0) }
     var showOriginal by rememberSaveable(result) { mutableStateOf(false) }
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) img.pick(u) }
@@ -118,6 +120,12 @@ fun ImageScreen(vm: MainViewModel, goModels: () -> Unit) {
                         }
                     }
                     Text(task.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (task == ImageTask.RETOUCH) {
+                        Text("Phong cách", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            STYLES.forEachIndexed { i, n -> FilterChip(style == i, { style = i }, { Text(n) }, enabled = !running) }
+                        }
+                    }
                     Text("Mô hình", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                     if (models.isEmpty()) {
                         Text("Chưa tải mô hình ${task.title.lowercase()} nào (có ${ImageCatalog.ofTask(task).size} mô hình).",
@@ -146,7 +154,7 @@ fun ImageScreen(vm: MainViewModel, goModels: () -> Unit) {
                     Icon(Icons.Rounded.Close, null); Spacer(Modifier.width(8.dp)); Text("Huỷ")
                 }
             } else {
-                Button({ chosen?.let { img.run(it) } }, Modifier.fillMaxWidth(), enabled = canRun) {
+                Button({ chosen?.let { img.run(it, style) } }, Modifier.fillMaxWidth(), enabled = canRun) {
                     Icon(Icons.Rounded.AutoFixHigh, null); Spacer(Modifier.width(8.dp))
                     Text(if (canRun) "Xử lý: ${task.title}" else if (src == null) "Chọn ảnh trước" else "Tải mô hình trước")
                 }

@@ -74,7 +74,7 @@ class ImageController(private val app: Application, private val scope: Coroutine
 
     fun cancel() { cancelFlag = true }
 
-    fun run(spec: ImageModelSpec) {
+    fun run(spec: ImageModelSpec, style: Int = 0) {
         val src = _image.value ?: return
         if (_busy.value != null) return
         cancelFlag = false
@@ -87,7 +87,7 @@ class ImageController(private val app: Application, private val scope: Coroutine
                 val t0 = System.currentTimeMillis()
                 val out = ImageEngine.run(
                     store.dir(spec), spec, src, prefs.threads, prefs.imgMaxSide,
-                    { m, p -> _busy.value = m; _progress.value = p }, { cancelFlag },
+                    { m, p -> _busy.value = m; _progress.value = p }, { cancelFlag }, style,
                 )
                 _busy.value = "Lưu kết quả…"; _progress.value = 0f
                 outFile().outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }

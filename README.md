@@ -26,10 +26,10 @@ Chọn ảnh → chọn tác vụ → chọn mô hình đã tải → **Xử lý
 | RMBG 1.4 int8 (giấy phép phi thương mại) | `briaai/RMBG-1.4` / `onnx/model_quantized.onnx` | ~45 MB |
 | MODNet int8 | `Xenova/modnet` / `onnx/model_quantized.onnx` | ~7 MB |
 | Depth Anything V2 Small int8 | `onnx-community/depth-anything-v2-small` / `onnx/model_quantized.onnx` | ~28 MB |
-| AdaptivePhotoNet 6M (chỉ tải) | `Phitran21/AdaptivePhotoNet-6M-ONNX` | ~7 MB |
+| AdaptivePhotoNet 6M (chỉnh màu) | `Phitran21/AdaptivePhotoNet-6M-ONNX` | ~7 MB |
 
 Các mô hình phóng to đều nhận `[1,3,H,W]` float32 RGB 0..1, H/W động. Giấy phép khác nhau theo từng mô hình (một số GPL / phi thương mại): xem trang repo trước khi dùng thương mại.
-AdaptivePhotoNet chỉ xuất "công thức" 21 tham số; tác giả chưa công bố cách áp dụng nên app chưa chạy được.
+**Chỉnh màu**: AdaptivePhotoNet nhận ảnh 224×224 + `style_id` (0 Tự nhiên, 1 Rực rỡ, 2 Điện ảnh, 3 Chân dung, 4 Phim, 5 Trầm tối) và xuất vector 21 tham số. App áp vector này lên ảnh gốc (`ImageEngine.applyRecipe`) theo thứ tự tự chọn: phơi sáng → nhiệt độ/ám màu → vùng tối/sáng → tương phản → đường cong 5 điểm → ám màu vùng tối/sáng → bão hoà/rực màu → fade → vignette. Tác giả chưa công bố công thức chính xác nên đây là bản xấp xỉ; chỉnh hệ số trong `applyRecipe` nếu muốn khớp hơn.
 Thêm mô hình phóng to khác: thêm một dòng `up(...)` vào `ImageCatalog` (`image/ImageModels.kt`).
 
 ### Mô hình phụ đề (int8, tải từ Hugging Face trong app)

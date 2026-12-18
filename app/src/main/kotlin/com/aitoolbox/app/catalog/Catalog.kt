@@ -49,7 +49,7 @@ object Catalog {
             ),
         ),
         Category(
-            CatId.IMAGE, "Ảnh (Image)", "Phóng to, xoá nền, độ sâu ảnh — chạy ở tab Ảnh",
+            CatId.IMAGE, "Ảnh (Image)", "Phóng to, xoá nền, độ sâu, chỉnh màu — chạy ở tab Ảnh",
             listOf(
                 SubCategory("Phóng to x4", "Làm nét và phóng to 4 lần. Bản nhẹ chạy nhanh trên điện thoại",
                     ImageCatalog.ofTask(ImageTask.UPSCALE).filter { it.scale == 4 }),
@@ -57,7 +57,7 @@ object Catalog {
                     ImageCatalog.ofTask(ImageTask.UPSCALE).filter { it.scale == 2 }),
                 SubCategory("Xoá nền", "Tách chủ thể, xuất PNG nền trong suốt", ImageCatalog.ofTask(ImageTask.MATTE)),
                 SubCategory("Độ sâu", "Bản đồ gần / xa từ một ảnh", ImageCatalog.ofTask(ImageTask.DEPTH)),
-                SubCategory("Chỉnh màu (chưa chạy được)", "Chỉ tải về, app chưa có bước áp dụng", ImageCatalog.ofTask(ImageTask.RETOUCH)),
+                SubCategory("Chỉnh màu", "Tự chỉnh màu / retouch theo nội dung, chọn phong cách ở tab Ảnh", ImageCatalog.ofTask(ImageTask.RETOUCH)),
             ),
         ),
     )

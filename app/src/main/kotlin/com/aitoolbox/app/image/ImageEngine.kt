@@ -7,6 +7,12 @@ import android.graphics.Bitmap
 import com.aitoolbox.app.ocr.OrtUtil
 import java.io.File
 import java.nio.FloatBuffer
+import java.nio.LongBuffer
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -21,7 +27,7 @@ object ImageEngine {
 
     fun run(
         dir: File, spec: ImageModelSpec, src: Bitmap, threads: Int, maxSide: Int,
-        onProgress: (String, Float) -> Unit, shouldStop: () -> Boolean,
+        onProgress: (String, Float) -> Unit, shouldStop: () -> Boolean, style: Int = 0,
     ): Bitmap {
         require(spec.runnable) { "Mô hình này chưa chạy được trong app" }
         val env = OrtEnvironment.getEnvironment()
@@ -34,7 +40,7 @@ object ImageEngine {
                     ImageTask.UPSCALE -> upscale(env, session, spec, input, onProgress, shouldStop)
                     ImageTask.MATTE -> matte(env, session, spec, input, onProgress, shouldStop)
                     ImageTask.DEPTH -> depth(env, session, spec, input, onProgress, shouldStop)
-                    ImageTask.RETOUCH -> error("Chưa hỗ trợ")
+                    ImageTask.RETOUCH -> retouch(env, session, input, style, onProgress, shouldStop)
                 }
             } finally {
                 if (input !== src) input.recycle()
@@ -233,5 +239,125 @@ object ImageEngine {
         val f = (v - a[0]) / (b[0] - a[0])
         val r = (a[1] + (b[1] - a[1]) * f).toInt(); val g = (a[2] + (b[2] - a[2]) * f).toInt(); val bl = (a[3] + (b[3] - a[3]) * f).toInt()
         return (255 shl 24) or (r shl 16) or (g shl 8) or bl
+    }
+
+    // ===================================================== CHỈNH MÀU (AdaptivePhotoNet) =====================================================
+    private fun retouch(
+        env: OrtEnvironment, session: OrtSession, src: Bitmap, style: Int,
+        onProgress: (String, Float) -> Unit, shouldStop: () -> Boolean,
+    ): Bitmap {
+        onProgress("Phân tích ảnh…", 0.1f)
+        if (shouldStop()) throw Cancelled()
+        // Bản xem trước 224×224, RGB 0..1 (không chuẩn hoá khác).
+        val small = Bitmap.createScaledBitmap(src, 224, 224, true)
+        val px = pixels(small); small.recycle()
+        val plane = 224 * 224
+        val d = FloatArray(3 * plane)
+        for (i in 0 until plane) {
+            val c = px[i]
+            d[i] = ((c shr 16) and 255) / 255f; d[plane + i] = ((c shr 8) and 255) / 255f; d[2 * plane + i] = (c and 255) / 255f
+        }
+        val names = session.inputNames.toList()
+        val imgName = names.firstOrNull { it.contains("image", true) } ?: names.first()
+        val styleName = names.firstOrNull { it != imgName } ?: "style_id"
+        val recipe = FloatArray(21)
+        OnnxTensor.createTensor(env, FloatBuffer.wrap(d), longArrayOf(1, 3, 224, 224)).use { ti ->
+            OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(style.toLong().coerceIn(0, 5))), longArrayOf(1)).use { ts ->
+                session.run(mapOf(imgName to ti, styleName to ts)).use { res ->
+                    var found = false
+                    for (i in 0 until res.size()) { // đầu ra "công thức" là tensor có đúng 21 phần tử
+                        val t = res[i] as? OnnxTensor ?: continue
+                        val fb = t.floatBuffer
+                        if (fb.remaining() == 21) { fb.get(recipe); found = true; break }
+                    }
+                    if (!found) error("Đầu ra mô hình không có vector 21 tham số")
+                }
+            }
+        }
+        onProgress("Áp công thức lên ảnh…", 0.4f)
+        return applyRecipe(src, recipe, shouldStop)
+    }
+
+    /**
+     * Áp 21 tham số lên ảnh. Thứ tự (tự chọn, xấp xỉ): phơi sáng → nhiệt độ/ám màu → vùng tối/sáng (không gian tuyến tính)
+     * → tương phản → đường cong 5 điểm → ám màu vùng tối/sáng → bão hoà/rực màu → mờ đen (fade) → vignette.
+     */
+    private fun applyRecipe(src: Bitmap, r: FloatArray, shouldStop: () -> Boolean): Bitmap {
+        val w = src.width; val h = src.height
+        val px = pixels(src)
+        val gamma = 2.2f
+        val toLin = FloatArray(256) { (it / 255f).pow(gamma) }
+        val inv = FloatArray(4097) { (it / 4096f).pow(1f / gamma) }
+        fun toGamma(v: Float) = inv[(v.coerceIn(0f, 1f) * 4096f).toInt()]
+
+        val gain = 2f.pow(r[0].coerceIn(-2f, 2f))
+        val temp = r[1].coerceIn(-1f, 1f); val tint = r[2].coerceIn(-1f, 1f)
+        val sh = r[3].coerceIn(-1f, 1f); val hi = r[4].coerceIn(-1f, 1f)
+        val contrast = r[5].coerceIn(-1f, 1f)
+        val curve = FloatArray(5) { r[6 + it].coerceIn(0f, 1f) }
+        val shStr = r[11].coerceIn(0f, 0.3f); val hiStr = r[12].coerceIn(0f, 0.3f)
+        val sat = r[13].coerceIn(-1f, 1f); val vib = r[14].coerceIn(-1f, 1f)
+        val fade = r[15].coerceIn(0f, 1f); val vig = r[16].coerceIn(0f, 1f)
+        val shTint = hueToRgb(atan2(r[17], r[18])); val hiTint = hueToRgb(atan2(r[19], r[20]))
+
+        fun curveAt(x: Float): Float { // nội suy tuyến tính qua 5 điểm tại 0, .25, .5, .75, 1
+            val t = x.coerceIn(0f, 1f) * 4f
+            val i = min(3, t.toInt()); val f = t - i
+            return curve[i] + (curve[i + 1] - curve[i]) * f
+        }
+        val cx = (w - 1) / 2f; val cy = (h - 1) / 2f
+        val maxD2 = cx * cx + cy * cy + 1e-6f
+
+        for (y in 0 until h) {
+            if ((y and 63) == 0 && shouldStop()) throw Cancelled()
+            for (x in 0 until w) {
+                val c = px[y * w + x]
+                var rr = toLin[(c shr 16) and 255] * gain
+                var gg = toLin[(c shr 8) and 255] * gain
+                var bb = toLin[c and 255] * gain
+                rr *= 1f + 0.25f * temp; bb *= 1f - 0.25f * temp
+                gg *= 1f - 0.15f * tint
+                val l = (0.2126f * rr + 0.7152f * gg + 0.0722f * bb).coerceIn(0f, 1f)
+                val shMask = (1f - l) * (1f - l); val hiMask = l * l
+                val k = (1f + 0.8f * sh * shMask) * (1f + 0.5f * hi * hiMask)
+                rr *= k; gg *= k; bb *= k
+                // sang không gian gamma cho các bước còn lại
+                rr = toGamma(rr); gg = toGamma(gg); bb = toGamma(bb)
+                val ct = 1f + contrast
+                rr = (rr - 0.5f) * ct + 0.5f; gg = (gg - 0.5f) * ct + 0.5f; bb = (bb - 0.5f) * ct + 0.5f
+                rr = curveAt(rr); gg = curveAt(gg); bb = curveAt(bb)
+                val l2 = (0.299f * rr + 0.587f * gg + 0.114f * bb).coerceIn(0f, 1f)
+                val ms = (1f - l2) * (1f - l2) * shStr; val mh = l2 * l2 * hiStr
+                rr += ms * (shTint[0] - 0.5f) + mh * (hiTint[0] - 0.5f)
+                gg += ms * (shTint[1] - 0.5f) + mh * (hiTint[1] - 0.5f)
+                bb += ms * (shTint[2] - 0.5f) + mh * (hiTint[2] - 0.5f)
+                val gray = 0.299f * rr + 0.587f * gg + 0.114f * bb
+                val cur = (max(rr, max(gg, bb)) - min(rr, min(gg, bb))).coerceIn(0f, 1f)
+                val sk = (1f + sat) * (1f + vib * (1f - cur))
+                rr = gray + (rr - gray) * sk; gg = gray + (gg - gray) * sk; bb = gray + (bb - gray) * sk
+                val fd = fade * 0.15f
+                rr = fd + rr * (1f - fd); gg = fd + gg * (1f - fd); bb = fd + bb * (1f - fd)
+                val dx = x - cx; val dy = y - cy
+                val vk = 1f - vig * 0.6f * ((dx * dx + dy * dy) / maxD2)
+                rr *= vk; gg *= vk; bb *= vk
+                px[y * w + x] = (255 shl 24) or
+                    ((rr.coerceIn(0f, 1f) * 255f + 0.5f).toInt() shl 16) or
+                    ((gg.coerceIn(0f, 1f) * 255f + 0.5f).toInt() shl 8) or
+                    (bb.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+            }
+        }
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        out.setPixels(px, 0, w, 0, 0, w, h)
+        return out
+    }
+
+    /** Góc màu (rad) → RGB bão hoà đầy đủ (HSV với S=V=1). */
+    private fun hueToRgb(rad: Float): FloatArray {
+        val hDeg = ((Math.toDegrees(rad.toDouble()).toFloat() % 360f) + 360f) % 360f / 60f
+        val f = hDeg - hDeg.toInt()
+        return when (hDeg.toInt() % 6) {
+            0 -> floatArrayOf(1f, f, 0f); 1 -> floatArrayOf(1f - f, 1f, 0f); 2 -> floatArrayOf(0f, 1f, f)
+            3 -> floatArrayOf(0f, 1f - f, 1f); 4 -> floatArrayOf(f, 0f, 1f); else -> floatArrayOf(1f, 0f, 1f - f)
+        }
     }
 }

@@ -1,0 +1,52 @@
+package com.aitoolbox.app.catalog
+
+import com.aitoolbox.app.asr.EngineKind
+import com.aitoolbox.app.asr.ModelCatalog
+import com.aitoolbox.app.asr.RemoteModel
+import com.aitoolbox.app.ocr.OcrCatalog
+import com.aitoolbox.app.sep.SepCatalog
+
+enum class CatId { SPEECH, SEPARATE, OCR }
+
+data class SubCategory(val title: String, val note: String, val models: List<RemoteModel>)
+data class Category(val id: CatId, val title: String, val note: String, val subs: List<SubCategory>) {
+    val models: List<RemoteModel> get() = subs.flatMap { it.models }
+}
+
+/** Danh mục → danh mục con → mô hình, dùng cho tab Mô hình. */
+object Catalog {
+    val categories: List<Category> = listOf(
+        Category(
+            CatId.SPEECH, "Giọng nói → phụ đề", "Nhận dạng giọng nói (Whisper, Wav2Vec2) để tạo file .srt",
+            listOf(
+                SubCategory("Tiếng Anh · Whisper", "Có dấu câu, mốc thời gian theo đoạn",
+                    ModelCatalog.all.filter { it.kind == EngineKind.WHISPER && !it.multilingual }),
+                SubCategory("Tiếng Anh · mốc từng từ (CTC)", "Chính xác thời gian từng từ, không có dấu câu",
+                    ModelCatalog.all.filter { it.kind == EngineKind.CTC }),
+                SubCategory("Đa ngữ · có tiếng Việt", "Nên dùng bản Small cho tiếng Việt",
+                    ModelCatalog.all.filter { it.multilingual }),
+            ),
+        ),
+        Category(
+            CatId.SEPARATE, "Tách âm thanh", "Tách giọng / nhạc nền bằng MDX-Net (UVR)",
+            listOf(
+                SubCategory("Tách giọng", "Mô hình cho ra giọng hát / giọng nói",
+                    SepCatalog.all.filter { it.primaryIsVocal }),
+                SubCategory("Lấy nhạc nền", "Mô hình cho ra nhạc (instrumental)",
+                    SepCatalog.all.filter { !it.primaryIsVocal && it.id != "sep-kara2" }),
+                SubCategory("Karaoke", "Bỏ giọng chính, giữ giọng bè",
+                    SepCatalog.all.filter { it.id == "sep-kara2" }),
+            ),
+        ),
+        Category(
+            CatId.OCR, "Nhận dạng chữ (OCR)", "Đọc chữ trong ảnh và video, bôi chọn và sao chép",
+            listOf(
+                SubCategory("Tìm vùng chữ", "Bước 1: khoanh các dòng chữ trong ảnh. Chọn một", OcrCatalog.det),
+                SubCategory("Đọc chữ", "Bước 2: đọc từng dòng (có tiếng Việt). Chọn một", OcrCatalog.rec),
+                SubCategory("Emoji", "Tuỳ chọn: nhận ra emoji xen trong chữ", OcrCatalog.emoji),
+            ),
+        ),
+    )
+
+    val all: List<RemoteModel> get() = categories.flatMap { it.models }
+}

@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "SubtitleAI"
+rootProject.name = "AIToolbox"
 include(":app")

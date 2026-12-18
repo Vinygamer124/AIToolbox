@@ -1,9 +1,13 @@
-# Subtitle AI
+# AI Toolbox
 
-Ứng dụng Android tạo **phụ đề tiếng Anh (.srt)** cho video và **tách giọng / nhạc**, chạy **hoàn toàn offline** trên điện thoại bằng ONNX Runtime.
+Bộ công cụ AI trên Android: **phụ đề (.srt)**, **tách giọng / nhạc** và **nhận dạng chữ (OCR) ảnh + video**, chạy **hoàn toàn offline** trên điện thoại bằng ONNX Runtime.
 Giao diện Material 3 (Jetpack Compose), có xem thử phụ đề trực tiếp trên video.
 
-## Mô hình (int8, tải từ Hugging Face trong app)
+## Tab "Mô hình"
+
+Mô hình chia theo **danh mục → danh mục con**: Giọng nói → phụ đề (Whisper EN / CTC / đa ngữ), Tách âm thanh (giọng / nhạc nền / karaoke), Nhận dạng chữ (tìm vùng chữ / đọc chữ / emoji).
+
+### Mô hình phụ đề (int8, tải từ Hugging Face trong app)
 
 | Mô hình | Repo | Loại | Dung lượng (xấp xỉ) |
 |---|---|---|---|
@@ -17,7 +21,26 @@ Giao diện Material 3 (Jetpack Compose), có xem thử phụ đề trực tiế
 
 Whisper cho câu có dấu câu + timestamp theo đoạn; Wav2Vec2 (CTC) cho mốc thời gian từng từ nhưng không có dấu câu.
 
-## Quy trình
+## Nhận chữ (OCR) — tab "Nhận chữ"
+
+Quy trình kiểu Google Lens, chạy offline bằng ONNX Runtime: **tìm vùng chữ (DB) → đọc từng dòng (CTC) → chia từ để bôi chọn**.
+Không đổ cả đoạn chữ ra một ô: mỗi dòng/từ có khung riêng trên ảnh.
+
+| Vai trò | Mô hình | Repo | Dung lượng |
+|---|---|---|---|
+| Tìm vùng chữ | PP-OCRv6 Tiny / **Small** / Medium det | `PaddlePaddle/PP-OCRv6_tiny_det_onnx`, `42ailab/PaddleOCR-ONNX` | 2 / 10 / 60 MB |
+| Đọc chữ (50 ngôn ngữ, có tiếng Việt) | PP-OCRv6 **Small** / Medium rec + `ppocrv6_dict.txt` | `42ailab/PaddleOCR-ONNX` | 21 / 73 MB |
+| Emoji (tuỳ chọn) | MobileCLIP S0 (bộ mã hoá ảnh) | `Xenova/mobileclip_s0` | 46 MB |
+
+**Ảnh**: chọn ảnh → thấy khung vùng chữ; chạm một từ để chọn, giữ rồi kéo để bôi cả đoạn (theo thứ tự đọc); Sao chép / Chia sẻ phần đã chọn hoặc toàn bộ.
+**Video / phụ đề cứng**: chọn video → kéo khoanh vùng chứa phụ đề (có nút "Thử đọc khung này") → quét theo chu kỳ 0,25–1 s, bỏ qua khung giống nhau, gộp thành cue `.srt` (xem thử trên video, lưu, chia sẻ, sao chép chữ).
+
+**Emoji**: PP-OCRv6 *phát hiện* được vùng có emoji nhưng bộ đọc không xuất emoji. App tách khối nhiều màu gần vuông trong dòng chữ, mã hoá bằng MobileCLIP và so với từng emoji do **font emoji của máy** vẽ ra (chỉ mục ~1.500 emoji lập 1 lần ở lần quét đầu, lưu cạnh mô hình). Chưa hỗ trợ emoji ghép (cờ, màu da, ZWJ). Emoji khác phong cách font máy có thể nhận kém — chỉnh "Độ chặt khi nhận emoji" ở tab Hiệu năng.
+Giấy phép MobileCLIP là giấy phép nghiên cứu của Apple; PP-OCR là Apache-2.0.
+
+Giới hạn: khung chữ là hình chữ nhật (chưa xoay/cong), chữ dọc chưa hỗ trợ; ảnh lớn bị thu về cạnh dài 960 px khi tìm chữ (chỉnh ở tab Hiệu năng).
+
+## Phụ đề — quy trình
 
 1. `MediaExtractor` + `MediaCodec` giải mã âm thanh → PCM 16 kHz mono ghi ra file tạm (video dài vẫn không tốn RAM).
 2. Cắt cửa sổ 30 s (Whisper) hoặc 20 s (CTC), log-mel (Whisper), chạy ONNX Runtime.
@@ -59,12 +82,12 @@ Thêm mô hình MDX-Net khác: thêm một dòng vào `SepCatalog` (`sep/SepMode
 
 ## Build
 
-Đẩy code lên GitHub → workflow **Build APK** tự chạy, tạo Release kèm `SubtitleAI.apk`.
+Đẩy code lên GitHub → workflow **Build APK** tự chạy, tạo Release kèm `AIToolbox.apk`.
 Build local: `gradle :app:assembleRelease` (Gradle 8.9, JDK 17).
 
 ## Chữ ký cố định
 
-`keystore/subtitle.jks` nằm trong repo, cả debug và release đều ký bằng nó ⇒ cài đè giữa các bản build luôn được.
+`keystore/aitoolbox.jks` nằm trong repo, cả debug và release đều ký bằng nó ⇒ cài đè giữa các bản build luôn được.
 Nếu repo công khai và bạn muốn app thật, hãy tự tạo keystore riêng và thay file + mật khẩu trong `app/build.gradle.kts`.
 
 ## Giới hạn đã biết

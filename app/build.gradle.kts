@@ -5,22 +5,22 @@ plugins {
 }
 
 android {
-    namespace = "com.subtitleai.app"
+    namespace = "com.aitoolbox.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.subtitleai.app"
+        applicationId = "com.aitoolbox.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "2.0.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     // Chữ ký cố định: keystore nằm trong repo => mọi bản build (debug/release) đều cùng chữ ký, cài đè được.
     signingConfigs {
         create("fixed") {
-            storeFile = rootProject.file("keystore/subtitle.jks")
+            storeFile = rootProject.file("keystore/aitoolbox.jks")
             storeType = "pkcs12"
             storePassword = "subtitleai2026"
             keyAlias = "subtitle"

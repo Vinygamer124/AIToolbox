@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -49,6 +50,7 @@ import com.aitoolbox.app.asr.RemoteModel
 import com.aitoolbox.app.catalog.CatId
 import com.aitoolbox.app.catalog.Catalog
 import com.aitoolbox.app.catalog.Category
+import com.aitoolbox.app.image.ImageModelSpec
 import com.aitoolbox.app.ocr.OcrModelSpec
 import com.aitoolbox.app.ocr.OcrRole
 
@@ -56,6 +58,7 @@ private fun iconOf(id: CatId): ImageVector = when (id) {
     CatId.SPEECH -> Icons.Rounded.RecordVoiceOver
     CatId.SEPARATE -> Icons.Rounded.GraphicEq
     CatId.OCR -> Icons.Rounded.TextFields
+    CatId.IMAGE -> Icons.Rounded.AutoFixHigh
 }
 
 @Composable
@@ -129,7 +132,8 @@ private fun OcrQuickStart(vm: MainViewModel, installed: Set<String>, dls: Map<St
 
 @Composable
 private fun ModelItem(vm: MainViewModel, m: RemoteModel, installed: Boolean, dl: Dl?, selected: Boolean) {
-    val isEmoji = m is OcrModelSpec && m.role == OcrRole.EMOJI
+    // Emoji và mô hình ảnh chưa có bước "chọn dùng": chỉ tải / xoá.
+    val isEmoji = (m is OcrModelSpec && m.role == OcrRole.EMOJI) || m is ImageModelSpec
     Card(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),

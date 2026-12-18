@@ -11,7 +11,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -213,7 +216,7 @@ private fun ImageSection(vm: MainViewModel) {
             result?.let { r ->
                 val words = r.flat.size
                 Text(
-                    "${r.lines.size} dòng · $words từ · ${ms} ms. Chạm vào từ để chọn, giữ rồi kéo để bôi cả đoạn.",
+                    "${r.lines.size} dòng · $words từ · ${ms} ms. Chạm vào từ để chọn, đặt ngón tay lên chữ rồi kéo để bôi cả đoạn.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -241,7 +244,7 @@ private fun ImageSection(vm: MainViewModel) {
     }
 }
 
-private fun nearestToken(flat: List<FlatToken>, p: Offset, s: Float): Int {
+private fun nearestToken(flat: List<FlatToken>, p: Offset, s: Float, maxDistPx: Float = 48f): Int {
     if (flat.isEmpty() || s <= 0f) return -1
     val ix = p.x / s
     val iy = p.y / s
@@ -254,7 +257,7 @@ private fun nearestToken(flat: List<FlatToken>, p: Offset, s: Float): Int {
         val d = hypot(dx, dy)
         if (d < bd) { bd = d; best = i }
     }
-    return if (best >= 0 && bd * s < 48f) best else -1
+    return if (best >= 0 && bd * s < maxDistPx) best else -1
 }
 
 @Composable
@@ -274,19 +277,28 @@ private fun OcrImageView(bmp: Bitmap, res: OcrResult?, sel: Set<Int>, onSel: (Se
                         if (i >= 0) curOnSel(if (i in curSel) curSel - i else curSel + i)
                     })
                 }
+                // Kéo là bôi ngay (không cần giữ), như Google Lens: đặt ngón tay lên chữ rồi kéo.
+                // Nếu chạm xuống chỗ không có chữ thì bỏ qua để danh sách vẫn cuộn được.
                 .pointerInput(flat) {
-                    var anchor = -1
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = { p ->
-                            anchor = nearestToken(flat, p, size.width.toFloat() / bmp.width)
-                            if (anchor >= 0) curOnSel(setOf(anchor))
-                        },
-                        onDrag = { change, _ ->
-                            val i = nearestToken(flat, change.position, size.width.toFloat() / bmp.width)
-                            if (i >= 0 && anchor >= 0) curOnSel((min(anchor, i)..max(anchor, i)).toSet())
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val sc = size.width.toFloat() / bmp.width
+                        val anchor = nearestToken(flat, down.position, sc)
+                        if (anchor < 0) return@awaitEachGesture
+                        val moved = awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                            ?: return@awaitEachGesture          // chạm nhanh: để onTap xử lý
+                        curOnSel(setOf(anchor))
+                        var last = anchor
+                        drag(moved.id) { change ->
+                            // khi kéo, lấy từ gần nhất bất kể xa (kể cả kéo ra khoảng trống giữa các dòng)
+                            val i = nearestToken(flat, change.position, sc, Float.MAX_VALUE)
+                            if (i >= 0 && i != last) {
+                                last = i
+                                curOnSel((min(anchor, i)..max(anchor, i)).toSet())
+                            }
                             change.consume()
-                        },
-                    )
+                        }
+                    }
                 }
         ) {
             val s = size.width / bmp.width

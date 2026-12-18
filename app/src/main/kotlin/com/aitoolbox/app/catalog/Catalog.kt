@@ -3,10 +3,11 @@ package com.aitoolbox.app.catalog
 import com.aitoolbox.app.asr.EngineKind
 import com.aitoolbox.app.asr.ModelCatalog
 import com.aitoolbox.app.asr.RemoteModel
+import com.aitoolbox.app.image.ImageCatalog
 import com.aitoolbox.app.ocr.OcrCatalog
 import com.aitoolbox.app.sep.SepCatalog
 
-enum class CatId { SPEECH, SEPARATE, OCR }
+enum class CatId { SPEECH, SEPARATE, OCR, IMAGE }
 
 data class SubCategory(val title: String, val note: String, val models: List<RemoteModel>)
 data class Category(val id: CatId, val title: String, val note: String, val subs: List<SubCategory>) {
@@ -44,6 +45,12 @@ object Catalog {
                 SubCategory("Tìm vùng chữ", "Bước 1: khoanh các dòng chữ trong ảnh. Chọn một", OcrCatalog.det),
                 SubCategory("Đọc chữ", "Bước 2: đọc từng dòng (có tiếng Việt). Chọn một", OcrCatalog.rec),
                 SubCategory("Emoji", "Tuỳ chọn: nhận ra emoji xen trong chữ", OcrCatalog.emoji),
+            ),
+        ),
+        Category(
+            CatId.IMAGE, "Ảnh (Image)", "Chỉnh sửa và chỉnh màu ảnh tự động",
+            listOf(
+                SubCategory("Chỉnh ảnh", "Tự động chỉnh màu / retouch theo nội dung ảnh", ImageCatalog.all),
             ),
         ),
     )

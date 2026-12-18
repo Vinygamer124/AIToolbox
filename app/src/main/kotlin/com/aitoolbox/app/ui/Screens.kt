@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -89,20 +90,22 @@ fun AppRoot(vm: MainViewModel) {
     Scaffold(
         bottomBar = {
             NavigationBar {
-                NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Rounded.Subtitles, null) }, label = { Text("Phụ đề") })
-                NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Rounded.GraphicEq, null) }, label = { Text("Tách âm") })
-                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Rounded.TextFields, null) }, label = { Text("Nhận chữ") })
-                NavigationBarItem(tab == 3, { tab = 3 }, { Icon(Icons.Rounded.Memory, null) }, label = { Text("Mô hình") })
-                NavigationBarItem(tab == 4, { tab = 4 }, { Icon(Icons.Rounded.Settings, null) }, label = { Text("Hiệu năng") })
+                NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Rounded.Subtitles, null) }, label = { Text("Phụ đề") }, alwaysShowLabel = false)
+                NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Rounded.GraphicEq, null) }, label = { Text("Tách âm") }, alwaysShowLabel = false)
+                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Rounded.TextFields, null) }, label = { Text("Nhận chữ") }, alwaysShowLabel = false)
+                NavigationBarItem(tab == 3, { tab = 3 }, { Icon(Icons.Rounded.AutoFixHigh, null) }, label = { Text("Ảnh") }, alwaysShowLabel = false)
+                NavigationBarItem(tab == 4, { tab = 4 }, { Icon(Icons.Rounded.Memory, null) }, label = { Text("Mô hình") }, alwaysShowLabel = false)
+                NavigationBarItem(tab == 5, { tab = 5 }, { Icon(Icons.Rounded.Settings, null) }, label = { Text("Hiệu năng") }, alwaysShowLabel = false)
             }
         }
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             when (tab) {
-                0 -> HomeScreen(vm) { tab = 3 }
+                0 -> HomeScreen(vm) { tab = 4 }
                 1 -> SeparateScreen(vm) { tab = 0 }
-                2 -> OcrScreen(vm) { tab = 3 }
-                3 -> ModelsScreen(vm)
+                2 -> OcrScreen(vm) { tab = 4 }
+                3 -> ImageScreen(vm) { tab = 4 }
+                4 -> ModelsScreen(vm)
                 else -> SettingsScreen(vm)
             }
         }

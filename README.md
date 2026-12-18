@@ -5,15 +5,32 @@ Giao diện Material 3 (Jetpack Compose), có xem thử phụ đề trực tiế
 
 ## Tab "Mô hình"
 
-Mô hình chia theo **danh mục → danh mục con**: Giọng nói → phụ đề (Whisper EN / CTC / đa ngữ), Tách âm thanh (giọng / nhạc nền / karaoke), Nhận dạng chữ (tìm vùng chữ / đọc chữ / emoji), Ảnh (chỉnh ảnh).
+Mô hình chia theo **danh mục → danh mục con**: Giọng nói → phụ đề (Whisper EN / CTC / đa ngữ), Tách âm thanh (giọng / nhạc nền / karaoke), Nhận dạng chữ (tìm vùng chữ / đọc chữ / emoji), Ảnh (phóng to / xoá nền / độ sâu).
 
-### Mô hình ảnh
+## Ảnh — tab "Ảnh"
 
-| Mô hình | Repo | File | Dung lượng |
-|---|---|---|---|
-| AdaptivePhotoNet 6M (int8 QDQ) | `Phitran21/AdaptivePhotoNet-6M-ONNX` | `adaptive_photo_mobile_int8_qdq.onnx` | ~7 MB |
+Chọn ảnh → chọn tác vụ → chọn mô hình đã tải → **Xử lý** → xem Kết quả / Ảnh gốc → lưu PNG hoặc chia sẻ. Chạy offline bằng ONNX Runtime.
 
-Hiện app tải / xoá được mô hình; chưa có màn hình chạy chỉnh ảnh.
+- **Phóng to** (x2 / x4): xử lý theo từng ô (có phần chồng 16 px) nên ảnh lớn không hết RAM. Đầu vào đệm cho chia hết 32.
+- **Xoá nền**: RMBG 1.4 (vuông 1024) và MODNet (giữ tỉ lệ, cạnh dài 512); xuất PNG có kênh alpha.
+- **Độ sâu**: Depth Anything V2 Small, tô màu (gần = sáng).
+- "Cạnh dài đầu vào tối đa" (tab Ảnh) thu nhỏ ảnh lớn trước khi xử lý.
+
+| Mô hình | Repo / file | Dung lượng |
+|---|---|---|
+| Real-ESRGAN General x4 (nhẹ) | `baker76/upscale-models` / `RealESR_General_x4.onnx` | ~5 MB |
+| Real-ESRGAN Anime 6B x4, APISR RRDB x2, AnimeSharp V2 MoSR Soft/Sharp x2 | cùng repo | ~18–19 MB |
+| AnimeSharp V2 RealPLKSR Soft/Sharp x2 | cùng repo | ~31 MB |
+| Real-ESRGAN x4plus / x2, BSRGAN x2, UltraSharp x4, UltraMix Smooth x4 | cùng repo | ~70 MB |
+| Swin2SR RealWorld x4, SwinIR BSRGAN x4 | cùng repo | ~55–72 MB |
+| RMBG 1.4 int8 (giấy phép phi thương mại) | `briaai/RMBG-1.4` / `onnx/model_quantized.onnx` | ~45 MB |
+| MODNet int8 | `Xenova/modnet` / `onnx/model_quantized.onnx` | ~7 MB |
+| Depth Anything V2 Small int8 | `onnx-community/depth-anything-v2-small` / `onnx/model_quantized.onnx` | ~28 MB |
+| AdaptivePhotoNet 6M (chỉ tải) | `Phitran21/AdaptivePhotoNet-6M-ONNX` | ~7 MB |
+
+Các mô hình phóng to đều nhận `[1,3,H,W]` float32 RGB 0..1, H/W động. Giấy phép khác nhau theo từng mô hình (một số GPL / phi thương mại): xem trang repo trước khi dùng thương mại.
+AdaptivePhotoNet chỉ xuất "công thức" 21 tham số; tác giả chưa công bố cách áp dụng nên app chưa chạy được.
+Thêm mô hình phóng to khác: thêm một dòng `up(...)` vào `ImageCatalog` (`image/ImageModels.kt`).
 
 ### Mô hình phụ đề (int8, tải từ Hugging Face trong app)
 

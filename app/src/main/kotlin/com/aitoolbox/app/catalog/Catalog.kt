@@ -4,6 +4,7 @@ import com.aitoolbox.app.asr.EngineKind
 import com.aitoolbox.app.asr.ModelCatalog
 import com.aitoolbox.app.asr.RemoteModel
 import com.aitoolbox.app.image.ImageCatalog
+import com.aitoolbox.app.image.ImageTask
 import com.aitoolbox.app.ocr.OcrCatalog
 import com.aitoolbox.app.sep.SepCatalog
 
@@ -48,9 +49,15 @@ object Catalog {
             ),
         ),
         Category(
-            CatId.IMAGE, "Ảnh (Image)", "Chỉnh sửa và chỉnh màu ảnh tự động",
+            CatId.IMAGE, "Ảnh (Image)", "Phóng to, xoá nền, độ sâu ảnh — chạy ở tab Ảnh",
             listOf(
-                SubCategory("Chỉnh ảnh", "Tự động chỉnh màu / retouch theo nội dung ảnh", ImageCatalog.all),
+                SubCategory("Phóng to x4", "Làm nét và phóng to 4 lần. Bản nhẹ chạy nhanh trên điện thoại",
+                    ImageCatalog.ofTask(ImageTask.UPSCALE).filter { it.scale == 4 }),
+                SubCategory("Phóng to x2", "Phóng to 2 lần (nhiều bản dành cho anime)",
+                    ImageCatalog.ofTask(ImageTask.UPSCALE).filter { it.scale == 2 }),
+                SubCategory("Xoá nền", "Tách chủ thể, xuất PNG nền trong suốt", ImageCatalog.ofTask(ImageTask.MATTE)),
+                SubCategory("Độ sâu", "Bản đồ gần / xa từ một ảnh", ImageCatalog.ofTask(ImageTask.DEPTH)),
+                SubCategory("Chỉnh màu (chưa chạy được)", "Chỉ tải về, app chưa có bước áp dụng", ImageCatalog.ofTask(ImageTask.RETOUCH)),
             ),
         ),
     )

@@ -100,5 +100,15 @@ class Prefs(ctx: Context) {
         get() = sp.getString("ocrRoi", null)
         set(v) = sp.edit().putString("ocrRoi", v).apply()
 
+    // ---- Ảnh ----
+    /** Mô hình đang chọn cho từng tác vụ ảnh (key = tên ImageTask). */
+    fun imgSel(task: String): String? = sp.getString("imgSel_$task", null)
+    fun setImgSel(task: String, id: String?) = sp.edit().putString("imgSel_$task", id).apply()
+
+    /** Cạnh dài tối đa (px) của ảnh đưa vào mô hình ảnh; ảnh lớn hơn được thu nhỏ trước. */
+    var imgMaxSide: Int
+        get() = sp.getInt("imgMaxSide", 1024)
+        set(v) = sp.edit().putInt("imgMaxSide", v).apply()
+
     val maxThreads get() = cores
 }

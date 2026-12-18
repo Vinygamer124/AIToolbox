@@ -3,4 +3,5 @@
     <files-path name="output" path="output/" />
     <files-path name="separated" path="separated/" />
     <files-path name="ocr" path="ocr/" />
+    <files-path name="image" path="image/" />
 </paths>

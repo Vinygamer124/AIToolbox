@@ -69,7 +69,8 @@ fun ModelsScreen(vm: MainViewModel) {
     val sep by vm.sepModel.collectAsStateWithLifecycle()
     val det by vm.ocrDet.collectAsStateWithLifecycle()
     val rec by vm.ocrRec.collectAsStateWithLifecycle()
-    val selected = setOfNotNull(asr, sep, det, rec)
+    val imgSel by vm.imgSel.collectAsStateWithLifecycle()
+    val selected = setOfNotNull(asr, sep, det, rec) + imgSel.values.filterNotNull()
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -132,8 +133,8 @@ private fun OcrQuickStart(vm: MainViewModel, installed: Set<String>, dls: Map<St
 
 @Composable
 private fun ModelItem(vm: MainViewModel, m: RemoteModel, installed: Boolean, dl: Dl?, selected: Boolean) {
-    // Emoji và mô hình ảnh chưa có bước "chọn dùng": chỉ tải / xoá.
-    val isEmoji = (m is OcrModelSpec && m.role == OcrRole.EMOJI) || m is ImageModelSpec
+    // Emoji và mô hình ảnh chưa chạy được không có bước "chọn dùng": chỉ tải / xoá.
+    val isEmoji = (m is OcrModelSpec && m.role == OcrRole.EMOJI) || (m is ImageModelSpec && !m.runnable)
     Card(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),

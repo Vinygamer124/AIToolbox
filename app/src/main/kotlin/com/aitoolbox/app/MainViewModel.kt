@@ -13,6 +13,8 @@ import com.aitoolbox.app.asr.ModelSpec
 import com.aitoolbox.app.asr.ModelStore
 import com.aitoolbox.app.asr.RemoteModel
 import com.aitoolbox.app.catalog.Catalog
+import com.aitoolbox.app.image.ImageModelSpec
+import com.aitoolbox.app.image.ImageTask
 import com.aitoolbox.app.ocr.OcrCatalog
 import com.aitoolbox.app.ocr.OcrModelSpec
 import com.aitoolbox.app.ocr.OcrRole
@@ -52,6 +54,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val modelId = _model.asStateFlow()
 
     val ocr = OcrController(app, viewModelScope, prefs)
+
+    // ---- Ảnh ----
+    val img = ImageController(app, viewModelScope, prefs)
+    private val _imgSel = MutableStateFlow(ImageTask.values().associateWith { prefs.imgSel(it.name) })
+    val imgSel = _imgSel.asStateFlow()
+    private val _imgMaxSide = MutableStateFlow(prefs.imgMaxSide)
+    val imgMaxSide = _imgMaxSide.asStateFlow()
+    fun setImgMaxSide(v: Int) { prefs.imgMaxSide = v; _imgMaxSide.value = v }
+    private fun selectImage(m: ImageModelSpec) {
+        prefs.setImgSel(m.task.name, m.id); _imgSel.update { it + (m.task to m.id) }
+    }
     private val _ocrDet = MutableStateFlow(prefs.ocrDetId)
     val ocrDet = _ocrDet.asStateFlow()
     private val _ocrRec = MutableStateFlow(prefs.ocrRecId)
@@ -144,6 +157,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _dl.update { it - spec.id }
                 if (spec is ModelSpec && _model.value == null) selectModel(spec.id)
                 if (spec is SepModelSpec && _sepModel.value == null) selectSepModel(spec.id)
+                if (spec is ImageModelSpec && spec.runnable && _imgSel.value[spec.task] == null) selectImage(spec)
                 if (spec is OcrModelSpec) {
                     if (spec.role == OcrRole.DET && _ocrDet.value == null) select(spec)
                     if (spec.role == OcrRole.REC && _ocrRec.value == null) select(spec)
@@ -163,6 +177,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_sepModel.value == spec.id) { _sepModel.value = null; prefs.sepModelId = null }
         if (_ocrDet.value == spec.id) { _ocrDet.value = null; prefs.ocrDetId = null }
         if (_ocrRec.value == spec.id) { _ocrRec.value = null; prefs.ocrRecId = null }
+        if (spec is ImageModelSpec && _imgSel.value[spec.task] == spec.id) {
+            prefs.setImgSel(spec.task.name, null); _imgSel.update { it + (spec.task to null) }
+        }
         if (spec is OcrModelSpec) OcrRuntime.release()
     }
 
@@ -171,6 +188,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         when (m) {
             is ModelSpec -> selectModel(m.id)
             is SepModelSpec -> selectSepModel(m.id)
+            is ImageModelSpec -> if (m.runnable) selectImage(m)
             is OcrModelSpec -> when (m.role) {
                 OcrRole.DET -> { _ocrDet.value = m.id; prefs.ocrDetId = m.id }
                 OcrRole.REC -> { _ocrRec.value = m.id; prefs.ocrRecId = m.id }

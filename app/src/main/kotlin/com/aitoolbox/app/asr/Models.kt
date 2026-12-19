@@ -34,6 +34,9 @@ data class ModelSpec(
     override fun url(f: ModelFile) = "https://huggingface.co/$repo/resolve/main/${f.remote}"
 }
 
+/** Bố cục ONNX giống Xenova nhưng nằm ở repo khác (vd. PhoWhisper của huuquyet). */
+private fun whisperFilesVi() = whisperFiles()
+
 private fun whisperFiles() = listOf(
     ModelFile("onnx/encoder_model_quantized.onnx", "encoder.onnx"),
     ModelFile("onnx/decoder_model_merged_quantized.onnx", "decoder.onnx"),
@@ -66,12 +69,36 @@ object ModelCatalog {
             96, "⚡⚡"
         ),
         ModelSpec(
+            "wav2vec2-large-lv60-self", "Wav2Vec2 Large LV60 self (CTC, int8)",
+            "Bản lớn, chính xác hơn Base 960h rõ rệt (WER LibriSpeech ~2% so với ~3%), vẫn cho mốc thời gian từng từ nhưng không có dấu câu. Chỉ tiếng Anh. Nặng và chậm; bản int8 do bên thứ ba xuất ONNX.",
+            EngineKind.CTC, "shinjibass/singscope-align",
+            listOf(ModelFile("en/model_int8.onnx", "model.onnx"), ModelFile("en/vocab.json", "vocab.json")),
+            318, "⚡"
+        ),
+        ModelSpec(
             "whisper-base-multi", "Whisper Base (đa ngữ) – Tiếng Việt", "Hỗ trợ tiếng Việt và câu pha tiếng Anh. Nhanh nhưng độ chính xác tiếng Việt ở mức khá.",
             EngineKind.WHISPER, "Xenova/whisper-base", whisperFiles(), 80, "⚡⚡⚡", true
         ),
         ModelSpec(
             "whisper-small-multi", "Whisper Small (đa ngữ) – Tiếng Việt", "Khuyên dùng cho tiếng Việt: chính xác hơn rõ rệt, chậm và nóng máy hơn. Nên cắm sạc.",
             EngineKind.WHISPER, "Xenova/whisper-small", whisperFiles(), 250, "⚡", true
+        ),
+        ModelSpec(
+            "whisper-tiny-multi", "Whisper Tiny (đa ngữ)", "Nhỏ và nhanh nhất cho đa ngữ. Tiếng Việt chỉ ở mức tạm, hợp video ngắn, giọng rõ.",
+            EngineKind.WHISPER, "Xenova/whisper-tiny", whisperFiles(), 42, "⚡⚡⚡⚡", true
+        ),
+        // PhoWhisper (VinAI): Whisper tinh chỉnh trên ~844 giờ tiếng Việt nhiều giọng vùng miền, cùng bố cục ONNX với Whisper.
+        ModelSpec(
+            "phowhisper-tiny", "PhoWhisper Tiny – Tiếng Việt", "Whisper tinh chỉnh cho tiếng Việt, nhẹ và nhanh. Tốt hơn Whisper Tiny đa ngữ cho tiếng Việt.",
+            EngineKind.WHISPER, "huuquyet/PhoWhisper-tiny", whisperFilesVi(), 42, "⚡⚡⚡⚡", true
+        ),
+        ModelSpec(
+            "phowhisper-base", "PhoWhisper Base – Tiếng Việt", "Cân bằng tốc độ và độ chính xác cho tiếng Việt. Nên thử đầu tiên.",
+            EngineKind.WHISPER, "huuquyet/PhoWhisper-base", whisperFilesVi(), 78, "⚡⚡⚡", true
+        ),
+        ModelSpec(
+            "phowhisper-small", "PhoWhisper Small – Tiếng Việt", "Chính xác nhất trong bộ PhoWhisper chạy được trên điện thoại; chậm và nóng máy. Nên cắm sạc.",
+            EngineKind.WHISPER, "huuquyet/PhoWhisper-small", whisperFilesVi(), 250, "⚡", true
         ),
     )
 

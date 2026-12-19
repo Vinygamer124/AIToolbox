@@ -25,8 +25,10 @@ object Catalog {
                     ModelCatalog.all.filter { it.kind == EngineKind.WHISPER && !it.multilingual }),
                 SubCategory("Tiếng Anh · mốc từng từ (CTC)", "Chính xác thời gian từng từ, không có dấu câu",
                     ModelCatalog.all.filter { it.kind == EngineKind.CTC }),
-                SubCategory("Đa ngữ · có tiếng Việt", "Nên dùng bản Small cho tiếng Việt",
-                    ModelCatalog.all.filter { it.multilingual }),
+                SubCategory("Tiếng Việt · PhoWhisper", "Whisper tinh chỉnh cho tiếng Việt, nên dùng cho video tiếng Việt",
+                    ModelCatalog.all.filter { it.id.startsWith("phowhisper") }),
+                SubCategory("Đa ngữ · có tiếng Việt", "Whisper gốc, nhiều ngôn ngữ",
+                    ModelCatalog.all.filter { it.multilingual && !it.id.startsWith("phowhisper") }),
             ),
         ),
         Category(

@@ -252,6 +252,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val sepModel = _sepModel.asStateFlow()
     private val _sepOutput = MutableStateFlow(prefs.sepOutput)
     val sepOutput = _sepOutput.asStateFlow()
+    private val _sepMux = MutableStateFlow(prefs.sepMuxVideo)
+    val sepMux = _sepMux.asStateFlow()
+    fun setSepMux(v: Boolean) { _sepMux.value = v; prefs.sepMuxVideo = v }
     private val _sepDenoise = MutableStateFlow(prefs.sepDenoise)
     val sepDenoise = _sepDenoise.asStateFlow()
     private val _sepInput = MutableStateFlow(prefs.sepUri?.let(Uri::parse))
@@ -265,7 +268,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val dir = SeparateService.outDir(app)
             val outs = ArrayList<SepOutput>()
             dir.listFiles()?.sortedBy { it.name }?.forEach { f ->
-                if (f.name.endsWith("_giong.wav")) outs += SepOutput("vocal", "Giọng", f.absolutePath)
+                if (f.name.endsWith("_loc_on.mp4")) outs += SepOutput("video", "Video đã lọc ồn", f.absolutePath)
+                else if (f.name.endsWith("_giong.wav")) outs += SepOutput("vocal", "Giọng", f.absolutePath)
                 else if (f.name.endsWith("_nhac.wav")) outs += SepOutput("music", "Nhạc", f.absolutePath)
             }
             if (outs.isNotEmpty()) SepState.job.value = SepJob(SepPhase.DONE, 1f, "Kết quả lần trước", outputs = outs)
@@ -302,7 +306,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun shareStem(path: String): Intent =
         Intent.createChooser(
-            Intent(Intent.ACTION_SEND).setType("audio/wav")
+            Intent(Intent.ACTION_SEND).setType(if (path.endsWith(".mp4")) "video/mp4" else "audio/wav")
                 .putExtra(Intent.EXTRA_STREAM, stemUri(path)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
             "Chia sẻ"
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

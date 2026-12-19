@@ -14,6 +14,7 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.aitoolbox.app.asr.ModelStore
+import com.aitoolbox.app.sep.AudioMux
 import com.aitoolbox.app.sep.MdxEngine
 import com.aitoolbox.app.sep.SepCatalog
 import com.aitoolbox.app.sep.StereoExtractor
@@ -141,7 +142,8 @@ class SeparateService : Service() {
 
             dirOut.deleteRecursively(); dirOut.mkdirs()
             val base = safeName(name)
-            val want = prefs.sepOutput                       // "both" | "vocal" | "music"
+            val mux = prefs.sepMuxVideo
+            val want = if (mux) "vocal" else prefs.sepOutput  // "both" | "vocal" | "music"
             val vf = File(dirOut, "${base}_giong.wav")
             val mf = File(dirOut, "${base}_nhac.wav")
             if (want != "music") vw = WavWriter(vf)
@@ -166,8 +168,25 @@ class SeparateService : Service() {
             val mLabel = if (spec.primaryIsVocal) "${spec.musicLabel} (gốc − giọng)" else spec.musicLabel
             if (vw != null) outs += SepOutput("vocal", vLabel, vf.absolutePath)
             if (mw != null) outs += SepOutput("music", mLabel, mf.absolutePath)
+            var doneMsg = "Hoàn tất"
+            if (mux && vw != null) {
+                set { it.copy(phase = SepPhase.RUNNING, progress = 0f, speed = 0f, etaSec = -1, message = "Ghép âm thanh sạch vào video…") }
+                update("Ghép vào video…", 0)
+                val vOut = File(dirOut, "${base}_loc_on.mp4")
+                try {
+                    val hasVideo = AudioMux.replaceAudio(this, uri, vf, vOut, { p ->
+                        set { it.copy(progress = p) }; update("Ghép vào video…", (p * 100).toInt())
+                    }, { SepState.cancel })
+                    if (hasVideo) outs.add(0, SepOutput("video", "Video đã lọc ồn", vOut.absolutePath))
+                    else doneMsg = "Hoàn tất (tệp nguồn không có hình nên chỉ xuất âm thanh)"
+                } catch (e: AudioMux.Cancelled) {
+                    error("Đã huỷ")
+                } catch (e: Throwable) {
+                    doneMsg = "Đã lọc ồn nhưng không ghép được video: ${e.message ?: e.javaClass.simpleName}. Âm thanh WAV vẫn dùng được."
+                }
+            }
             ok = true
-            set { it.copy(phase = SepPhase.DONE, progress = 1f, message = "Hoàn tất", etaSec = 0, outputs = outs) }
+            set { it.copy(phase = SepPhase.DONE, progress = 1f, message = doneMsg, etaSec = 0, outputs = outs) }
         } catch (e: Throwable) {
             val msg = if (SepState.cancel) "Đã huỷ"
             else if (e is OutOfMemoryError) "Hết bộ nhớ — thử mô hình nhẹ hơn hoặc giảm số luồng"

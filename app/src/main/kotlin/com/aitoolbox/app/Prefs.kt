@@ -54,6 +54,11 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("sepDenoise", false)
         set(v) = sp.edit().putBoolean("sepDenoise", v).apply()
 
+    /** Lọc ồn cho video: giữ giọng rồi ghép lại thành video MP4 mới. */
+    var sepMuxVideo: Boolean
+        get() = sp.getBoolean("sepMuxVideo", false)
+        set(v) = sp.edit().putBoolean("sepMuxVideo", v).apply()
+
     var sepUri: String?
         get() = sp.getString("sepUri", null)
         set(v) = sp.edit().putString("sepUri", v).apply()

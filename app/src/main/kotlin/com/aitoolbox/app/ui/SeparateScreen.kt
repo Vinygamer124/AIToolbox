@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -91,6 +92,7 @@ fun SeparateScreen(vm: MainViewModel, goSubtitles: () -> Unit) {
     val modelId by vm.sepModel.collectAsStateWithLifecycle()
     val output by vm.sepOutput.collectAsStateWithLifecycle()
     val denoise by vm.sepDenoise.collectAsStateWithLifecycle()
+    val mux by vm.sepMux.collectAsStateWithLifecycle()
     val input by vm.sepInput.collectAsStateWithLifecycle()
     val inputName by vm.sepName.collectAsStateWithLifecycle()
 
@@ -101,6 +103,11 @@ fun SeparateScreen(vm: MainViewModel, goSubtitles: () -> Unit) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.pickSepInput(u) }
     var pendingSave by remember { mutableStateOf<String?>(null) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")) { u ->
+        val p = pendingSave
+        if (u != null && p != null) vm.saveStem(p, u)
+        pendingSave = null
+    }
+    val saveVideo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { u ->
         val p = pendingSave
         if (u != null && p != null) vm.saveStem(p, u)
         pendingSave = null
@@ -127,7 +134,7 @@ fun SeparateScreen(vm: MainViewModel, goSubtitles: () -> Unit) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text("Tách giọng / nhạc", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Tách giọng / nhạc · Lọc ồn", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text("Chạy hoàn toàn trên máy bằng mô hình ONNX từ Hugging Face. Tách từ file nhạc hoặc video.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -159,15 +166,23 @@ fun SeparateScreen(vm: MainViewModel, goSubtitles: () -> Unit) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Lọc ồn cho video", style = MaterialTheme.typography.titleMedium)
+                            Text("Giữ giọng nói, bỏ tiếng ồn và nhạc nền, rồi ghép vào video MP4 mới (hình giữ nguyên, không mã hoá lại). Nên chọn mô hình tách GIỌNG và bật \"Giảm nhiễu\" bên dưới.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(mux, { vm.setSepMux(it) }, enabled = !running)
+                    }
                     Text("Lấy ra", style = MaterialTheme.typography.titleMedium)
                     Text("Mô hình chỉ tạo trực tiếp một stem; stem còn lại được tính bằng bản gốc trừ stem đó, nên chọn Giọng hay Nhạc đều dùng được với mọi mô hình.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(output == "vocal", { vm.setSepOutput("vocal") }, { Text("Giọng") }, enabled = !running,
+                        FilterChip(output == "vocal" || mux, { vm.setSepOutput("vocal") }, { Text("Giọng") }, enabled = !running && !mux,
                             leadingIcon = { Icon(Icons.Rounded.Mic, null, Modifier.size(18.dp)) })
-                        FilterChip(output == "music", { vm.setSepOutput("music") }, { Text("Nhạc") }, enabled = !running,
+                        FilterChip(output == "music" && !mux, { vm.setSepOutput("music") }, { Text("Nhạc") }, enabled = !running && !mux,
                             leadingIcon = { Icon(Icons.Rounded.MusicNote, null, Modifier.size(18.dp)) })
-                        FilterChip(output == "both", { vm.setSepOutput("both") }, { Text("Cả hai") }, enabled = !running)
+                        FilterChip(output == "both" && !mux, { vm.setSepOutput("both") }, { Text("Cả hai") }, enabled = !running && !mux)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -242,7 +257,7 @@ fun SeparateScreen(vm: MainViewModel, goSubtitles: () -> Unit) {
                             StemRow(
                                 o, playing == o.path,
                                 onPlay = { toggle(o.path) },
-                                onSave = { pendingSave = o.path; save.launch(vm.suggestedStemName(o.path)) },
+                                onSave = { pendingSave = o.path; (if (o.kind == "video") saveVideo else save).launch(vm.suggestedStemName(o.path)) },
                                 onShare = { ctx.startActivity(vm.shareStem(o.path)) },
                                 onSubtitle = if (o.kind == "vocal") ({ player.pause(); playing = null; vm.useForSubtitles(o.path); goSubtitles() }) else null,
                             )
@@ -299,11 +314,11 @@ private fun SepModelRow(vm: MainViewModel, m: SepModelSpec, installed: Boolean, 
 private fun StemRow(o: SepOutput, isPlaying: Boolean, onPlay: () -> Unit, onSave: () -> Unit, onShare: () -> Unit, onSubtitle: (() -> Unit)?) {
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (o.kind == "vocal") Icons.Rounded.Mic else Icons.Rounded.MusicNote, null)
+            Icon(when (o.kind) { "vocal" -> Icons.Rounded.Mic; "video" -> Icons.Rounded.Videocam; else -> Icons.Rounded.MusicNote }, null)
             Spacer(Modifier.width(8.dp))
             Text(o.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             IconButton(onPlay) { Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (isPlaying) "Dừng" else "Nghe") }
-            IconButton(onSave) { Icon(Icons.Rounded.Save, "Lưu .wav") }
+            IconButton(onSave) { Icon(Icons.Rounded.Save, if (o.kind == "video") "Lưu .mp4" else "Lưu .wav") }
             IconButton(onShare) { Icon(Icons.Rounded.Share, "Chia sẻ") }
         }
         if (onSubtitle != null) {

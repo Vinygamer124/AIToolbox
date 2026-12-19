@@ -121,3 +121,11 @@ Nếu repo công khai và bạn muốn app thật, hãy tự tạo keystore riê
 - Mô hình Small chậm trên máy yếu; nên dùng Tiny/Base cho video dài.
 - Mô hình tách âm 67 MB nặng và tốn RAM (ước tính vài GB lúc chạy, tuỳ máy); máy yếu nên dùng bản Karaoke 2 hoặc bản nhẹ. Hai tác vụ nặng (phụ đề / tách âm) không chạy cùng lúc.
 - Đầu ra tách âm là WAV 44,1 kHz 16-bit (khoảng 10 MB/phút mỗi stem); chưa có xuất AAC/MP3.
+
+
+## Cập nhật: phụ đề tiếng Việt và lọc ồn video
+
+- **PhoWhisper** (VinAI, repo `huuquyet/PhoWhisper-tiny|base|small`): Whisper tinh chỉnh cho tiếng Việt, cùng bố cục ONNX (`onnx/encoder_model_quantized.onnx`, `onnx/decoder_model_merged_quantized.onnx`, `vocab.json`), vocab 51865 và 80 mel nên chạy bằng engine Whisper đa ngữ sẵn có. Thêm cả `Xenova/whisper-tiny` (đa ngữ).
+- **Lọc ồn cho video** (tab "Tách âm"): bật công tắc "Lọc ồn cho video" → app tách GIỌNG bằng MDX-Net, rồi `sep/AudioMux.kt` mã hoá AAC-LC 192 kbps và ghép vào video gốc thành `*_loc_on.mp4` (hình giữ nguyên, không mã hoá lại). Nên dùng mô hình tách giọng (Voc FT) và bật "Giảm nhiễu".
+- Thêm model ảnh: AnimeSharp V2 ESRGAN Soft x2, AnimeSharp V3 x2, Swin2SR Classical x2/x4, Real-ESRGAN x4 (ai-forever).
+- **CTC lớn hơn**: `Wav2Vec2 Large LV60 self` (int8, ~318 MB) từ repo `shinjibass/singscope-align` (`en/model_int8.onnx` + `en/vocab.json`), lượng tử hoá từ `facebook/wav2vec2-large-960h-lv60-self`. Chưa kiểm tra tên tensor, engine lấy đầu vào đầu tiên nên không phụ thuộc tên.

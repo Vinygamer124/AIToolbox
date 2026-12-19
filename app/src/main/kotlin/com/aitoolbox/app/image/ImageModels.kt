@@ -11,6 +11,8 @@ enum class ImageTask(val title: String, val hint: String) {
     MATTE("Xoá nền", "Tách chủ thể, nền trong suốt"),
     /** Ảnh vào → bản đồ độ sâu (gần = sáng). */
     DEPTH("Độ sâu", "Ước lượng khoảng cách gần / xa"),
+    /** Ảnh vào → ảnh ra cùng cỡ nhưng đổi phong cách (tranh, anime…). */
+    STYLE("Đổi style", "Biến ảnh thành tranh / anime"),
     /** Mô hình cho ra "công thức" 21 tham số, app áp dụng lên ảnh gốc (xấp xỉ, chọn 1 trong 6 phong cách). */
     RETOUCH("Chỉnh màu", "Tự chỉnh màu theo nội dung ảnh, 6 phong cách"),
 }
@@ -39,6 +41,9 @@ data class ImageModelSpec(
     val std: List<Float> = listOf(1f, 1f, 1f),
     /** MATTE / DEPTH: co giãn đầu ra về 0..1 theo min–max trước khi dùng. */
     val minMaxOut: Boolean = false,
+    /** STYLE: điểm ảnh = giá trị đầu ra × outMul + outAdd (đã về thang 0..255). */
+    val outMul: Float = 255f,
+    val outAdd: Float = 0f,
 ) : RemoteModel {
     override fun url(f: ModelFile) = "https://huggingface.co/$repo/resolve/main/${f.remote}"
 
@@ -54,6 +59,13 @@ object ImageCatalog {
     ) = ImageModelSpec(
         "img-$id", name, desc, UP, listOf(ModelFile("$file.onnx", "model.onnx")), mb, speed,
         task = ImageTask.UPSCALE, scale = scale, tile = tile,
+    )
+
+    /** Fast Neural Style (ONNX Model Zoo): RGB 0..255, kích thước ảnh tuỳ ý, đầu ra cùng cỡ. */
+    private fun style(key: String, name: String, desc: String) = ImageModelSpec(
+        "img-style-$key", "Style · $name", "$desc Nhỏ, chạy nhanh.",
+        "onnxmodelzoo/$key-9", listOf(ModelFile("$key-9.onnx", "model.onnx")), 7, "⚡⚡⚡⚡",
+        task = ImageTask.STYLE, mean = listOf(0f, 0f, 0f), std = listOf(1f / 255f, 1f / 255f, 1f / 255f), outMul = 1f, outAdd = 0f,
     )
 
     val all: List<ImageModelSpec> = listOf(
@@ -121,6 +133,40 @@ object ImageCatalog {
             "onnx-community/depth-anything-v2-small", listOf(ModelFile("onnx/model_quantized.onnx", "model.onnx")), 28, "⚡⚡",
             task = ImageTask.DEPTH, inSize = 518, keepAspect = true, multiple = 14,
             mean = listOf(0.485f, 0.456f, 0.406f), std = listOf(0.229f, 0.224f, 0.225f), minMaxOut = true,
+        ),
+
+        ImageModelSpec(
+            "img-depth-anything-v2-b", "Depth Anything V2 Base (int8)",
+            "Độ sâu chi tiết hơn bản Small, viền vật thể rõ hơn. Nặng hơn khoảng 4 lần.",
+            "onnx-community/depth-anything-v2-base", listOf(ModelFile("onnx/model_quantized.onnx", "model.onnx")), 102, "⚡",
+            task = ImageTask.DEPTH, inSize = 518, keepAspect = true, multiple = 14,
+            mean = listOf(0.485f, 0.456f, 0.406f), std = listOf(0.229f, 0.224f, 0.225f), minMaxOut = true,
+        ),
+        ImageModelSpec(
+            "img-depth-anything-v2-l", "Depth Anything V2 Large (int8)",
+            "Chính xác nhất trong bộ nhưng rất nặng (~347 MB), chậm. Cần máy RAM từ ~6 GB.",
+            "onnx-community/depth-anything-v2-large", listOf(ModelFile("onnx/model_quantized.onnx", "model.onnx")), 347, "🐢",
+            task = ImageTask.DEPTH, inSize = 518, keepAspect = true, multiple = 14,
+            mean = listOf(0.485f, 0.456f, 0.406f), std = listOf(0.229f, 0.224f, 0.225f), minMaxOut = true,
+        ),
+
+        // ---------------- Đổi style ----------------
+        style("mosaic", "Mosaic", "Tranh ghép mảnh (mosaic) nhiều màu."),
+        style("candy", "Candy", "Màu kẹo rực rỡ, nét cọ dày."),
+        style("rain-princess", "Rain Princess", "Tranh sơn dầu mưa xanh dịu, phong cách Afremov."),
+        style("udnie", "Udnie", "Trừu tượng, mảng màu mạnh (Picabia)."),
+        style("pointilism", "Pointilism", "Chấm màu li ti kiểu Seurat."),
+        ImageModelSpec(
+            "img-animegan-v2-facepaint", "AnimeGAN v2 – Face Paint 512",
+            "Biến ảnh thành anime, mềm hợp chân dung. Định dạng tensor chưa kiểm chứng nên app tự nhận NCHW/NHWC; nếu ảnh ra lạ hãy thử mô hình khác.",
+            "akhaliq/AnimeGANv2-ONNX", listOf(ModelFile("face_paint_512_v2_0.onnx", "model.onnx")), 9, "⚡⚡⚡",
+            task = ImageTask.STYLE, mean = listOf(0.5f, 0.5f, 0.5f), std = listOf(0.5f, 0.5f, 0.5f), outMul = 127.5f, outAdd = 127.5f,
+        ),
+        ImageModelSpec(
+            "img-animegan-v2-shinkai", "AnimeGAN v2 – Shinkai",
+            "Phong cách phim Makoto Shinkai: trời xanh, màu trong. Tác giả yêu cầu liên hệ nếu dùng thương mại. Định dạng chưa kiểm chứng.",
+            "vumichien/AnimeGANv2_Shinkai", listOf(ModelFile("AnimeGANv2_Shinkai.onnx", "model.onnx")), 9, "⚡⚡⚡",
+            task = ImageTask.STYLE, mean = listOf(0.5f, 0.5f, 0.5f), std = listOf(0.5f, 0.5f, 0.5f), outMul = 127.5f, outAdd = 127.5f,
         ),
 
         // ---------------- Chỉnh màu (chưa chạy) ----------------

@@ -3,6 +3,7 @@ package com.aitoolbox.app.image
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import ai.onnxruntime.TensorInfo
 import android.graphics.Bitmap
 import com.aitoolbox.app.ocr.OrtUtil
 import java.io.File
@@ -40,6 +41,7 @@ object ImageEngine {
                     ImageTask.UPSCALE -> upscale(env, session, spec, input, onProgress, shouldStop)
                     ImageTask.MATTE -> matte(env, session, spec, input, onProgress, shouldStop)
                     ImageTask.DEPTH -> depth(env, session, spec, input, onProgress, shouldStop)
+                    ImageTask.STYLE -> restyle(env, session, spec, input, onProgress, shouldStop)
                     ImageTask.RETOUCH -> retouch(env, session, input, style, onProgress, shouldStop)
                 }
             } finally {
@@ -358,6 +360,58 @@ object ImageEngine {
         return when (hDeg.toInt() % 6) {
             0 -> floatArrayOf(1f, f, 0f); 1 -> floatArrayOf(1f - f, 1f, 0f); 2 -> floatArrayOf(0f, 1f, f)
             3 -> floatArrayOf(0f, 1f - f, 1f); 4 -> floatArrayOf(f, 0f, 1f); else -> floatArrayOf(1f, 0f, 1f - f)
+        }
+    }
+
+    // ===================================================== ĐỔI STYLE =====================================================
+    private fun restyle(
+        env: OrtEnvironment, session: OrtSession, spec: ImageModelSpec, src: Bitmap,
+        onProgress: (String, Float) -> Unit, shouldStop: () -> Boolean,
+    ): Bitmap {
+        val inName = session.inputNames.first()
+        val ish = (session.inputInfo[inName]!!.info as TensorInfo).shape
+        // NCHW nếu chiều 1 là 3 kênh; NHWC nếu chiều cuối là 3 (kiểu TensorFlow).
+        val nchw = !(ish.size == 4 && ish[3] == 3L && ish[1] != 3L)
+        val fh = if (nchw) ish.getOrElse(2) { -1L } else ish.getOrElse(1) { -1L }
+        val fw = if (nchw) ish.getOrElse(3) { -1L } else ish.getOrElse(2) { -1L }
+        val m = 32
+        val tw = if (fw > 0) fw.toInt() else (src.width / m.toFloat()).roundToInt().coerceAtLeast(1) * m
+        val th = if (fh > 0) fh.toInt() else (src.height / m.toFloat()).roundToInt().coerceAtLeast(1) * m
+        onProgress("Đang đổi style…", 0.2f)
+        if (shouldStop()) throw Cancelled()
+        val planar = prepare(src, spec, tw, th)
+        val data: FloatArray
+        val shape: LongArray
+        if (nchw) { data = planar; shape = longArrayOf(1, 3, th.toLong(), tw.toLong()) }
+        else {
+            val plane = tw * th
+            data = FloatArray(3 * plane)
+            for (i in 0 until plane) { data[3 * i] = planar[i]; data[3 * i + 1] = planar[plane + i]; data[3 * i + 2] = planar[2 * plane + i] }
+            shape = longArrayOf(1, th.toLong(), tw.toLong(), 3)
+        }
+        OnnxTensor.createTensor(env, FloatBuffer.wrap(data), shape).use { t ->
+            session.run(mapOf(inName to t)).use { res ->
+                val o = res[0] as OnnxTensor
+                val os = o.info.shape
+                val outNchw = os.size == 4 && os[1] == 3L
+                val oh = (if (outNchw) os[2] else os[1]).toInt(); val ow = (if (outNchw) os[3] else os[2]).toInt()
+                val fb = o.floatBuffer
+                val arr = FloatArray(3 * oh * ow); fb.get(arr, 0, min(arr.size, fb.remaining()))
+                val plane = oh * ow
+                val px = IntArray(plane)
+                for (i in 0 until plane) {
+                    val r: Float; val g: Float; val b: Float
+                    if (outNchw) { r = arr[i]; g = arr[plane + i]; b = arr[2 * plane + i] }
+                    else { r = arr[3 * i]; g = arr[3 * i + 1]; b = arr[3 * i + 2] }
+                    val ri = (r * spec.outMul + spec.outAdd).coerceIn(0f, 255f).toInt()
+                    val gi = (g * spec.outMul + spec.outAdd).coerceIn(0f, 255f).toInt()
+                    val bi = (b * spec.outMul + spec.outAdd).coerceIn(0f, 255f).toInt()
+                    px[i] = (255 shl 24) or (ri shl 16) or (gi shl 8) or bi
+                }
+                val small = Bitmap.createBitmap(px, ow, oh, Bitmap.Config.ARGB_8888)
+                if (ow == src.width && oh == src.height) return small
+                return Bitmap.createScaledBitmap(small, src.width, src.height, true).also { small.recycle() }
+            }
         }
     }
 }

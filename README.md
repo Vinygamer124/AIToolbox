@@ -129,3 +129,9 @@ Nếu repo công khai và bạn muốn app thật, hãy tự tạo keystore riê
 - **Lọc ồn cho video** (tab "Tách âm"): bật công tắc "Lọc ồn cho video" → app tách GIỌNG bằng MDX-Net, rồi `sep/AudioMux.kt` mã hoá AAC-LC 192 kbps và ghép vào video gốc thành `*_loc_on.mp4` (hình giữ nguyên, không mã hoá lại). Nên dùng mô hình tách giọng (Voc FT) và bật "Giảm nhiễu".
 - Thêm model ảnh: AnimeSharp V2 ESRGAN Soft x2, AnimeSharp V3 x2, Swin2SR Classical x2/x4, Real-ESRGAN x4 (ai-forever).
 - **CTC lớn hơn**: `Wav2Vec2 Large LV60 self` (int8, ~318 MB) từ repo `shinjibass/singscope-align` (`en/model_int8.onnx` + `en/vocab.json`), lượng tử hoá từ `facebook/wav2vec2-large-960h-lv60-self`. Chưa kiểm tra tên tensor, engine lấy đầu vào đầu tiên nên không phụ thuộc tên.
+
+## Cập nhật: tách âm, độ sâu, đổi style
+
+- **Đổi style** (tab Ảnh): Fast Neural Style của ONNX Model Zoo (`onnxmodelzoo/{mosaic,candy,rain-princess,udnie,pointilism}-9`, ~7 MB mỗi cái, RGB 0..255, kích thước ảnh tuỳ ý) và AnimeGAN v2 (`akhaliq/AnimeGANv2-ONNX`, `vumichien/AnimeGANv2_Shinkai`, thang −1..1). `ImageEngine.restyle` tự nhận NCHW/NHWC và kích thước cố định nếu có.
+- **Độ sâu**: thêm Depth Anything V2 Base (102 MB) và Large (347 MB), int8.
+- **Tách âm** (repo `debugzxcv/uvr`): Kim Vocal 1/2, Kim Inst, Inst HQ 1/2, Karaoke (nhẹ), Reverb HQ (khử vang). Tên file đã kiểm tra nhưng `n_fft`, `compensate` lấy theo mặc định UVR nên đều đặt `verified = false`; `dim_f` được engine đối chiếu với file ONNX khi nạp.

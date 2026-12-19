@@ -56,7 +56,7 @@ import com.aitoolbox.app.MainViewModel
 import com.aitoolbox.app.image.ImageCatalog
 import com.aitoolbox.app.image.ImageTask
 
-private val TASKS = listOf(ImageTask.UPSCALE, ImageTask.MATTE, ImageTask.DEPTH, ImageTask.RETOUCH)
+private val TASKS = listOf(ImageTask.UPSCALE, ImageTask.MATTE, ImageTask.DEPTH, ImageTask.STYLE, ImageTask.RETOUCH)
 private val STYLES = listOf("Tự nhiên", "Rực rỡ", "Điện ảnh", "Chân dung", "Phim", "Trầm tối")
 
 @Composable
@@ -90,7 +90,7 @@ fun ImageScreen(vm: MainViewModel, goModels: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("Ảnh AI", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Phóng to, xoá nền, đo độ sâu ngay trên máy, không cần internet.", style = MaterialTheme.typography.bodyMedium,
+            Text("Phóng to, xoá nền, độ sâu, đổi style, chỉnh màu ngay trên máy, không cần internet.", style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {

@@ -35,11 +35,13 @@ object Catalog {
             CatId.SEPARATE, "Tách âm thanh", "Tách giọng / nhạc nền bằng MDX-Net (UVR)",
             listOf(
                 SubCategory("Tách giọng", "Mô hình cho ra giọng hát / giọng nói",
-                    SepCatalog.all.filter { it.primaryIsVocal }),
+                    SepCatalog.all.filter { it.primaryIsVocal && it.id != "sep-reverb-hq" }),
                 SubCategory("Lấy nhạc nền", "Mô hình cho ra nhạc (instrumental)",
-                    SepCatalog.all.filter { !it.primaryIsVocal && it.id != "sep-kara2" }),
+                    SepCatalog.all.filter { !it.primaryIsVocal && !it.id.startsWith("sep-kara") }),
                 SubCategory("Karaoke", "Bỏ giọng chính, giữ giọng bè",
-                    SepCatalog.all.filter { it.id == "sep-kara2" }),
+                    SepCatalog.all.filter { it.id.startsWith("sep-kara") }),
+                SubCategory("Khử vang", "Bỏ echo / vang khỏi giọng (đưa giọng đã tách vào)",
+                    SepCatalog.all.filter { it.id == "sep-reverb-hq" }),
             ),
         ),
         Category(
@@ -51,7 +53,7 @@ object Catalog {
             ),
         ),
         Category(
-            CatId.IMAGE, "Ảnh (Image)", "Phóng to, xoá nền, độ sâu, chỉnh màu — chạy ở tab Ảnh",
+            CatId.IMAGE, "Ảnh (Image)", "Phóng to, xoá nền, độ sâu, đổi style, chỉnh màu — chạy ở tab Ảnh",
             listOf(
                 SubCategory("Phóng to x4", "Làm nét và phóng to 4 lần. Bản nhẹ chạy nhanh trên điện thoại",
                     ImageCatalog.ofTask(ImageTask.UPSCALE).filter { it.scale == 4 }),
@@ -59,6 +61,7 @@ object Catalog {
                     ImageCatalog.ofTask(ImageTask.UPSCALE).filter { it.scale == 2 }),
                 SubCategory("Xoá nền", "Tách chủ thể, xuất PNG nền trong suốt", ImageCatalog.ofTask(ImageTask.MATTE)),
                 SubCategory("Độ sâu", "Bản đồ gần / xa từ một ảnh", ImageCatalog.ofTask(ImageTask.DEPTH)),
+                SubCategory("Đổi style", "Biến ảnh thành tranh nổi tiếng hoặc anime", ImageCatalog.ofTask(ImageTask.STYLE)),
                 SubCategory("Chỉnh màu", "Tự chỉnh màu / retouch theo nội dung, chọn phong cách ở tab Ảnh", ImageCatalog.ofTask(ImageTask.RETOUCH)),
             ),
         ),

@@ -115,5 +115,56 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("imgMaxSide", 1024)
         set(v) = sp.edit().putInt("imgMaxSide", v).apply()
 
+    // ---- Giọng đọc (TTS) ----
+    /** Gói ngôn ngữ MMS người dùng tự thêm (mỗi dòng: tên \t repo \t file onnx \t mã). */
+    var ttsCustom: String
+        get() = sp.getString("ttsCustom", "") ?: ""
+        set(v) = sp.edit().putString("ttsCustom", v).apply()
+
+    var ttsText: String
+        get() = sp.getString("ttsText", "") ?: ""
+        set(v) = sp.edit().putString("ttsText", v).apply()
+
+    /** "preset" | "clone" */
+    var ttsMode: String
+        get() = sp.getString("ttsMode", "preset") ?: "preset"
+        set(v) = sp.edit().putString("ttsMode", v).apply()
+
+    /** "lite" | "neural" */
+    var ttsCloneMethod: String
+        get() = sp.getString("ttsCloneMethod", "lite") ?: "lite"
+        set(v) = sp.edit().putString("ttsCloneMethod", v).apply()
+
+    var ttsPresetId: String?
+        get() = sp.getString("ttsPreset", null)
+        set(v) = sp.edit().putString("ttsPreset", v).apply()
+
+    var ttsCloneId: String?
+        get() = sp.getString("ttsClone", null)
+        set(v) = sp.edit().putString("ttsClone", v).apply()
+
+    fun ttsVoice(modelId: String): String? = sp.getString("ttsVoice_$modelId", null)
+    fun setTtsVoice(modelId: String, v: String) = sp.edit().putString("ttsVoice_$modelId", v).apply()
+
+    var ttsSpeed: Float
+        get() = sp.getFloat("ttsSpeed", 1f)
+        set(v) = sp.edit().putFloat("ttsSpeed", v).apply()
+
+    var ttsStrength: Float
+        get() = sp.getFloat("ttsStrength", 0.7f)
+        set(v) = sp.edit().putFloat("ttsStrength", v).apply()
+
+    var ttsExag: Float
+        get() = sp.getFloat("ttsExag", 0.5f)
+        set(v) = sp.edit().putFloat("ttsExag", v).apply()
+
+    var ttsRefUri: String?
+        get() = sp.getString("ttsRefUri", null)
+        set(v) = sp.edit().putString("ttsRefUri", v).apply()
+
+    var ttsRefName: String?
+        get() = sp.getString("ttsRefName", null)
+        set(v) = sp.edit().putString("ttsRefName", v).apply()
+
     val maxThreads get() = cores
 }

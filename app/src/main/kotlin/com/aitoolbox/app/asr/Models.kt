@@ -6,7 +6,8 @@ data class Cue(val start: Double, val end: Double, val text: String)
 
 enum class EngineKind { WHISPER, CTC }
 
-data class ModelFile(val remote: String, val local: String)
+/** [optional] = file phụ (vd. .onnx_data): nếu máy chủ trả 404 thì bỏ qua thay vì báo lỗi. */
+data class ModelFile(val remote: String, val local: String, val optional: Boolean = false)
 
 /** Thứ gì tải được từ Hugging Face về máy (mô hình nhận dạng giọng nói hoặc mô hình tách âm). */
 interface RemoteModel {

@@ -21,7 +21,11 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -59,6 +63,7 @@ private fun iconOf(id: CatId): ImageVector = when (id) {
     CatId.SEPARATE -> Icons.Rounded.GraphicEq
     CatId.OCR -> Icons.Rounded.TextFields
     CatId.IMAGE -> Icons.Rounded.AutoFixHigh
+    CatId.TTS -> Icons.Rounded.VolumeUp
 }
 
 @Composable
@@ -70,14 +75,18 @@ fun ModelsScreen(vm: MainViewModel) {
     val det by vm.ocrDet.collectAsStateWithLifecycle()
     val rec by vm.ocrRec.collectAsStateWithLifecycle()
     val imgSel by vm.imgSel.collectAsStateWithLifecycle()
-    val selected = setOfNotNull(asr, sep, det, rec) + imgSel.values.filterNotNull()
+    val ttsPre by vm.tts.presetId.collectAsStateWithLifecycle()
+    val ttsClone by vm.tts.cloneId.collectAsStateWithLifecycle()
+    val rev by vm.ttsRev.collectAsStateWithLifecycle()
+    val cats = remember(rev) { Catalog.categories }
+    val selected = setOfNotNull(asr, sep, det, rec, ttsPre, ttsClone) + imgSel.values.filterNotNull()
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("Mô hình", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text("Chia theo danh mục. Tải một lần từ Hugging Face, dùng offline.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Catalog.categories.forEach { cat ->
+        cats.forEach { cat ->
             item(key = cat.id.name) { CategoryBlock(vm, cat, installed, dls, selected) }
         }
     }
@@ -101,6 +110,7 @@ private fun CategoryBlock(vm: MainViewModel, cat: Category, installed: Set<Strin
             }
             if (open) {
                 if (cat.id == CatId.OCR) OcrQuickStart(vm, installed, dls)
+                if (cat.id == CatId.TTS) TtsAddLanguage(vm)
                 cat.subs.forEach { sub ->
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                         Text(sub.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
@@ -171,4 +181,43 @@ private fun ModelItem(vm: MainViewModel, m: RemoteModel, installed: Boolean, dl:
             }
         }
     }
+}
+
+@Composable
+private fun TtsAddLanguage(vm: MainViewModel) {
+    var show by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var repo by remember { mutableStateOf("") }
+    var path by remember { mutableStateOf("onnx/model_quantized.onnx") }
+    var err by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Gói MMS có sẵn trên repo Xenova chưa chắc đủ mọi ngôn ngữ (kể cả tiếng Việt). Có file ONNX riêng thì thêm tại đây.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton({ show = true }) {
+            Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Thêm gói ngôn ngữ từ repo của bạn")
+        }
+    }
+    if (show) AlertDialog(
+        onDismissRequest = { show = false },
+        title = { Text("Thêm gói ngôn ngữ MMS") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(name, { name = it }, label = { Text("Tên (vd. Tiếng Việt)") }, singleLine = true)
+                OutlinedTextField(code, { code = it }, label = { Text("Mã ngôn ngữ (vd. vie)") }, singleLine = true)
+                OutlinedTextField(repo, { repo = it }, label = { Text("Repo Hugging Face (user/repo)") }, singleLine = true)
+                OutlinedTextField(path, { path = it }, label = { Text("File ONNX trong repo") }, singleLine = true)
+                Text("Repo cần có file ONNX kiểu VITS của MMS (vào input_ids + attention_mask, ra waveform) và vocab.json ở thư mục gốc.",
+                    style = MaterialTheme.typography.bodySmall)
+                err?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = {
+            TextButton({
+                err = vm.addCustomTts(name, code, repo, path)
+                if (err == null) { show = false; name = ""; code = ""; repo = "" }
+            }) { Text("Thêm") }
+        },
+        dismissButton = { TextButton({ show = false }) { Text("Đóng") } },
+    )
 }

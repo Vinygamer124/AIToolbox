@@ -4,4 +4,5 @@
     <files-path name="separated" path="separated/" />
     <files-path name="ocr" path="ocr/" />
     <files-path name="image" path="image/" />
+    <files-path name="tts" path="tts/" />
 </paths>

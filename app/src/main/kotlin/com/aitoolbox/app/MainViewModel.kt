@@ -20,6 +20,8 @@ import com.aitoolbox.app.ocr.OcrModelSpec
 import com.aitoolbox.app.ocr.OcrRole
 import com.aitoolbox.app.ocr.OcrRuntime
 import com.aitoolbox.app.sep.SepModelSpec
+import com.aitoolbox.app.tts.TtsCatalog
+import com.aitoolbox.app.tts.TtsModelSpec
 import com.aitoolbox.app.asr.Srt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -38,6 +40,7 @@ data class Dl(val progress: Float = 0f, val active: Boolean = false, val error: 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     val prefs = Prefs(app)
     private val store = ModelStore(app)
+    init { TtsCatalog.loadCustom(prefs.ttsCustom) }   // phải chạy trước khi tính danh sách đã cài
 
     val job: StateFlow<Job> = JobState.job
 
@@ -54,6 +57,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val modelId = _model.asStateFlow()
 
     val ocr = OcrController(app, viewModelScope, prefs)
+
+    // ---- Giọng đọc (TTS) ----
+    val tts = TtsController(app, viewModelScope, prefs)
+    private val _ttsRev = MutableStateFlow(0)
+    /** Tăng mỗi khi danh sách gói ngôn ngữ tự thêm đổi, để màn Mô hình dựng lại. */
+    val ttsRev = _ttsRev.asStateFlow()
+
+    /** Trả về thông báo lỗi, hoặc null nếu thêm được. */
+    fun addCustomTts(name: String, code: String, repo: String, onnxPath: String): String? {
+        val r = repo.trim().removePrefix("https://huggingface.co/").trim('/')
+        if (name.isBlank() || code.isBlank()) return "Nhập tên và mã ngôn ngữ"
+        if (!Regex("[\\w.-]+/[\\w.-]+").matches(r)) return "Repo phải có dạng user/ten-repo"
+        val path = onnxPath.trim().ifEmpty { "onnx/model_quantized.onnx" }
+        val spec = TtsCatalog.makeCustom(name.trim(), r, path, code.trim())
+        if (!TtsCatalog.addCustom(spec)) return "Gói này đã có"
+        prefs.ttsCustom = TtsCatalog.serializeCustom()
+        _ttsRev.update { it + 1 }
+        return null
+    }
 
     // ---- Ảnh ----
     val img = ImageController(app, viewModelScope, prefs)
@@ -155,6 +177,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 store.download(spec, { spec.id in dlCancel }) { p -> _dl.update { it + (spec.id to Dl(p, true)) } }
                 _installed.update { it + spec.id }
                 _dl.update { it - spec.id }
+                if (spec is TtsModelSpec) tts.onDownloaded(spec)
                 if (spec is ModelSpec && _model.value == null) selectModel(spec.id)
                 if (spec is SepModelSpec && _sepModel.value == null) selectSepModel(spec.id)
                 if (spec is ImageModelSpec && spec.runnable && _imgSel.value[spec.task] == null) selectImage(spec)
@@ -167,6 +190,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    fun modelDirOf(spec: RemoteModel): File = store.dir(spec)
 
     fun cancelDownload(spec: RemoteModel) { dlCancel += spec.id }
 
@@ -181,6 +206,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             prefs.setImgSel(spec.task.name, null); _imgSel.update { it + (spec.task to null) }
         }
         if (spec is OcrModelSpec) OcrRuntime.release()
+        if (spec is TtsModelSpec) {
+            tts.onDeleted(spec)
+            if (spec.custom) {
+                TtsCatalog.removeCustom(spec.id); prefs.ttsCustom = TtsCatalog.serializeCustom(); _ttsRev.update { it + 1 }
+            }
+        }
     }
 
     /** Chọn mô hình đang dùng cho nhóm của nó (Whisper / tách âm / tìm vùng chữ / đọc chữ). */
@@ -188,6 +219,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         when (m) {
             is ModelSpec -> selectModel(m.id)
             is SepModelSpec -> selectSepModel(m.id)
+            is TtsModelSpec -> tts.selectModel(m)
             is ImageModelSpec -> if (m.runnable) selectImage(m)
             is OcrModelSpec -> when (m.role) {
                 OcrRole.DET -> { _ocrDet.value = m.id; prefs.ocrDetId = m.id }

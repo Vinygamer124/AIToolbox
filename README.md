@@ -135,3 +135,28 @@ Nếu repo công khai và bạn muốn app thật, hãy tự tạo keystore riê
 - **Đổi style** (tab Ảnh): Fast Neural Style của ONNX Model Zoo (`onnxmodelzoo/{mosaic,candy,rain-princess,udnie,pointilism}-9`, ~7 MB mỗi cái, RGB 0..255, kích thước ảnh tuỳ ý) và AnimeGAN v2 (`akhaliq/AnimeGANv2-ONNX`, `vumichien/AnimeGANv2_Shinkai`, thang −1..1). `ImageEngine.restyle` tự nhận NCHW/NHWC và kích thước cố định nếu có.
 - **Độ sâu**: thêm Depth Anything V2 Base (102 MB) và Large (347 MB), int8.
 - **Tách âm** (repo `debugzxcv/uvr`): Kim Vocal 1/2, Kim Inst, Inst HQ 1/2, Karaoke (nhẹ), Reverb HQ (khử vang). Tên file đã kiểm tra nhưng `n_fft`, `compensate` lấy theo mặc định UVR nên đều đặt `verified = false`; `dim_f` được engine đối chiếu với file ONNX khi nạp.
+
+
+## Giọng đọc (TTS) — tab "Giọng đọc"
+
+Hai loại, chọn ở đầu tab; mô hình tải ở tab Mô hình → "Giọng đọc (Text To Speech)". Chạy trong foreground service, có nút Huỷ.
+
+**1. Giọng có sẵn** (chọn gói ngôn ngữ / giọng, tải gói nào dùng gói đó):
+
+| Bậc | Mô hình | Repo | Dung lượng | Ghi chú |
+|---|---|---|---|---|
+| Nhẹ | MMS-TTS int8 (VITS, theo ký tự) | `Xenova/mms-tts-<mã>` | ~40 MB/ngôn ngữ | vie, eng, fra, deu, spa, por, rus, kor, ind, tha, tur, hin, ara; một giọng mỗi ngôn ngữ; CC-BY-NC |
+| Vừa | MMS-TTS fp32 | cùng repo | ~145 MB | vie, eng |
+| Nặng | Kokoro 82M int8 | `onnx-community/Kokoro-82M-v1.0-ONNX` | ~100 MB | tiếng Anh, 12 giọng Mỹ / Anh; Apache-2.0 |
+| Rất nặng | Kokoro 82M fp32 | cùng repo | ~335 MB | như trên, chất lượng cao nhất |
+
+- MMS không cần bộ phiên âm (token là ký tự); số được đọc thành chữ cho tiếng Việt / Anh (`TextNorm`).
+- Kokoro cần phiên âm IPA: `EnglishG2p` tra CMUdict (tải từ GitHub) rồi đổi ARPAbet → IPA kiểu misaki; từ lạ dùng luật dự phòng thô nên có thể đọc chưa chuẩn. Kokoro tiếng Việt chưa hỗ trợ (cần espeak-ng).
+- **Thêm gói ngôn ngữ**: nếu repo Xenova thiếu ngôn ngữ nào (nhất là tiếng Việt, chưa kiểm chứng), dùng nút "Thêm gói ngôn ngữ từ repo của bạn" với repo Hugging Face có ONNX VITS (`input_ids` + `attention_mask` → `waveform`) và `vocab.json`.
+
+**2. Nhân bản giọng** (chọn file âm thanh / video mẫu 5–20 giây):
+
+- **Mô phỏng nhẹ** (không tải thêm): lấy giọng của mô hình có sẵn rồi `VoiceMimic` dịch cao độ trung vị và áp đường bao phổ dài hạn của giọng mẫu. Chỉ gần âm sắc và cao độ, KHÔNG phải nhân bản thật; mọi ngôn ngữ.
+- **Chatterbox q4** (rất nặng, ~1,7 GB ước lượng, RAM ≥ 8 GB, chỉ tiếng Anh): `onnx-community/chatterbox-ONNX` gồm speech_encoder, embed_tokens, language_model (KV-cache), conditional_decoder. Giải mã ở giai đoạn riêng để giảm RAM đỉnh. Chỉ nhân bản giọng của chính bạn hoặc người đã đồng ý.
+
+**Chưa kiểm chứng** (code viết khi không có máy build / mạng): tên file và tensor của Chatterbox, vị trí position_ids / token [START] của tokenizer, sự tồn tại repo MMS từng ngôn ngữ, vocab Kokoro trong `tokenizer.json`. Lỗi 404 khi tải = sửa tên file trong `tts/TtsModels.kt`.

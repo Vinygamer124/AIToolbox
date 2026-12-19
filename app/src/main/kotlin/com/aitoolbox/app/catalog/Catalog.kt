@@ -7,8 +7,10 @@ import com.aitoolbox.app.image.ImageCatalog
 import com.aitoolbox.app.image.ImageTask
 import com.aitoolbox.app.ocr.OcrCatalog
 import com.aitoolbox.app.sep.SepCatalog
+import com.aitoolbox.app.tts.TtsCatalog
+import com.aitoolbox.app.tts.TtsTier
 
-enum class CatId { SPEECH, SEPARATE, OCR, IMAGE }
+enum class CatId { SPEECH, SEPARATE, OCR, IMAGE, TTS }
 
 data class SubCategory(val title: String, val note: String, val models: List<RemoteModel>)
 data class Category(val id: CatId, val title: String, val note: String, val subs: List<SubCategory>) {
@@ -17,7 +19,7 @@ data class Category(val id: CatId, val title: String, val note: String, val subs
 
 /** Danh mục → danh mục con → mô hình, dùng cho tab Mô hình. */
 object Catalog {
-    val categories: List<Category> = listOf(
+    val categories: List<Category> get() = listOf(
         Category(
             CatId.SPEECH, "Giọng nói → phụ đề", "Nhận dạng giọng nói (Whisper, Wav2Vec2) để tạo file .srt",
             listOf(
@@ -64,6 +66,21 @@ object Catalog {
                 SubCategory("Đổi style", "Biến ảnh thành tranh nổi tiếng hoặc anime", ImageCatalog.ofTask(ImageTask.STYLE)),
                 SubCategory("Chỉnh màu", "Tự chỉnh màu / retouch theo nội dung, chọn phong cách ở tab Ảnh", ImageCatalog.ofTask(ImageTask.RETOUCH)),
             ),
+        ),
+        Category(
+            CatId.TTS, "Giọng đọc (Text To Speech)", "Đọc văn bản thành giọng nói, từ nhẹ đến nặng. Hai loại: giọng có sẵn và nhân bản giọng",
+            buildList {
+                add(SubCategory("Giọng có sẵn · Nhẹ", "Gói ngôn ngữ MMS int8, mỗi ngôn ngữ một giọng cố định, có tiếng Việt. Tải gói nào dùng gói đó",
+                    TtsCatalog.light))
+                add(SubCategory("Giọng có sẵn · Vừa", "MMS bản đầy đủ fp32, ít méo hơn, nặng gấp ~4 lần", TtsCatalog.medium))
+                add(SubCategory("Giọng có sẵn · Nặng", "Kokoro 82M (tiếng Anh): nhiều giọng nam / nữ Mỹ, Anh, tự nhiên nhất", listOf(TtsCatalog.kokoroInt8)))
+                add(SubCategory("Giọng có sẵn · Rất nặng", "Kokoro bản fp32, chất lượng cao nhất, cần RAM lớn", listOf(TtsCatalog.kokoroFp32)))
+                if (TtsCatalog.custom.isNotEmpty())
+                    add(SubCategory("Gói ngôn ngữ của bạn", "Gói MMS thêm từ repo Hugging Face riêng", TtsCatalog.custom.toList()))
+                add(SubCategory("Nhân bản giọng · Nhẹ", "\"Mô phỏng giọng\" có sẵn trong app (không cần tải): dùng một giọng có sẵn ở trên rồi chỉnh cao độ và âm sắc về gần giọng mẫu. Chỉ gần giống, không phải nhân bản thật",
+                    emptyList()))
+                add(SubCategory("Nhân bản giọng · Rất nặng", "Chatterbox: nhân bản thần kinh từ 5–10 giây giọng mẫu, tiếng Anh", TtsCatalog.cloneModels))
+            },
         ),
     )
 

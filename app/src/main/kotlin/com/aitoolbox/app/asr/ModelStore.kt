@@ -12,7 +12,7 @@ class ModelStore(ctx: Context) {
     fun dir(spec: RemoteModel) = File(root, spec.id)
 
     fun isInstalled(spec: RemoteModel) =
-        spec.files.all { File(dir(spec), it.local).let { f -> f.exists() && f.length() > 0 } }
+        spec.files.all { it.optional || File(dir(spec), it.local).let { f -> f.exists() && f.length() > 0 } }
 
     fun delete(spec: RemoteModel) { dir(spec).deleteRecursively() }
 
@@ -20,7 +20,7 @@ class ModelStore(ctx: Context) {
     fun download(spec: RemoteModel, shouldStop: () -> Boolean, onProgress: (Float) -> Unit) {
         val d = dir(spec).apply { mkdirs() }
         // Trọng số tiến độ: file onnx lớn chiếm gần hết.
-        val weights = spec.files.map { if (it.local.endsWith(".onnx")) 1.0 else 0.01 }
+        val weights = spec.files.map { if (it.local.endsWith(".onnx") || it.local.endsWith(".onnx_data")) 1.0 else 0.01 }
         val wTotal = weights.sum()
         var done = 0.0
         spec.files.forEachIndexed { i, mf ->
@@ -43,6 +43,7 @@ class ModelStore(ctx: Context) {
                     url = URL(URL(url), c.getHeaderField("Location")).toString(); c.disconnect(); continue
                 }
                 if (code == 416) { part.renameTo(target); c.disconnect(); break }
+                if (code == 404 && mf.optional) { c.disconnect(); break }
                 if (code != 200 && code != 206) { c.disconnect(); error("HTTP $code khi tải ${mf.remote}") }
                 val append = code == 206
                 val len = c.contentLengthLong

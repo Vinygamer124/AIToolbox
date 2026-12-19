@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -94,18 +95,20 @@ fun AppRoot(vm: MainViewModel) {
                 NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Rounded.GraphicEq, null) }, label = { Text("Tách âm") }, alwaysShowLabel = false)
                 NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Rounded.TextFields, null) }, label = { Text("Nhận chữ") }, alwaysShowLabel = false)
                 NavigationBarItem(tab == 3, { tab = 3 }, { Icon(Icons.Rounded.AutoFixHigh, null) }, label = { Text("Ảnh") }, alwaysShowLabel = false)
-                NavigationBarItem(tab == 4, { tab = 4 }, { Icon(Icons.Rounded.Memory, null) }, label = { Text("Mô hình") }, alwaysShowLabel = false)
-                NavigationBarItem(tab == 5, { tab = 5 }, { Icon(Icons.Rounded.Settings, null) }, label = { Text("Hiệu năng") }, alwaysShowLabel = false)
+                NavigationBarItem(tab == 4, { tab = 4 }, { Icon(Icons.Rounded.VolumeUp, null) }, label = { Text("Giọng đọc") }, alwaysShowLabel = false)
+                NavigationBarItem(tab == 5, { tab = 5 }, { Icon(Icons.Rounded.Memory, null) }, label = { Text("Mô hình") }, alwaysShowLabel = false)
+                NavigationBarItem(tab == 6, { tab = 6 }, { Icon(Icons.Rounded.Settings, null) }, label = { Text("Hiệu năng") }, alwaysShowLabel = false)
             }
         }
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             when (tab) {
-                0 -> HomeScreen(vm) { tab = 4 }
+                0 -> HomeScreen(vm) { tab = 5 }
                 1 -> SeparateScreen(vm) { tab = 0 }
-                2 -> OcrScreen(vm) { tab = 4 }
-                3 -> ImageScreen(vm) { tab = 4 }
-                4 -> ModelsScreen(vm)
+                2 -> OcrScreen(vm) { tab = 5 }
+                3 -> ImageScreen(vm) { tab = 5 }
+                4 -> TtsScreen(vm) { tab = 5 }
+                5 -> ModelsScreen(vm)
                 else -> SettingsScreen(vm)
             }
         }

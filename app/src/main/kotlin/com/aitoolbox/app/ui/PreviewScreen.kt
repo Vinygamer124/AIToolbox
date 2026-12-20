@@ -19,6 +19,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -64,7 +65,8 @@ fun PreviewScreen(vm: MainViewModel, data: PreviewData, onBack: () -> Unit) {
     val listState = rememberLazyListState()
     LaunchedEffect(idx) { if (idx >= 0) listState.animateScrollToItem(maxOf(0, idx - 1)) }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
+    Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(data.title) },
             navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Quay lại") } },
@@ -94,8 +96,10 @@ fun PreviewScreen(vm: MainViewModel, data: PreviewData, onBack: () -> Unit) {
                         .clickable { player.seekTo((c.start * 1000).toLong()); player.play() }
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.bodyMedium,
+                    color = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                 )
             }
         }
+    }
     }
 }

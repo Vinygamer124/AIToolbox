@@ -57,7 +57,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.aitoolbox.app.MainViewModel
 import com.aitoolbox.app.TtsPhase
 import com.aitoolbox.app.tts.TtsCatalog
-import com.aitoolbox.app.tts.TtsKind
+import com.aitoolbox.app.tts.TtsEngineKind
 import com.aitoolbox.app.tts.TtsModelSpec
 import java.io.File
 
@@ -83,8 +83,10 @@ fun TtsScreen(vm: MainViewModel, goModels: () -> Unit) {
     val clone = mode == "clone"
     val neural = clone && method == "neural"
 
-    val presets = remember(installed, rev) { TtsCatalog.presets.filter { it.id in installed } }
-    val clones = remember(installed) { TtsCatalog.cloneModels.filter { it.id in installed } }
+    val allPresets = remember(installed, rev) { TtsCatalog.presets.filter { it.id in installed } }
+    // Mô phỏng nhẹ cần giọng nhẹ hơn Chatterbox
+    val presets = if (clone) allPresets.filter { it.engine != TtsEngineKind.CHATTERBOX } else allPresets
+    val clones = remember(installed) { TtsCatalog.neuralClone.filter { it.id in installed } }
     val chosenPreset = presets.firstOrNull { it.id == presetId } ?: presets.firstOrNull()
     val chosenClone = clones.firstOrNull { it.id == cloneId } ?: clones.firstOrNull()
     val activeModel = if (neural) chosenClone else chosenPreset
@@ -150,11 +152,11 @@ fun TtsScreen(vm: MainViewModel, goModels: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Cách nhân bản", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
                     MethodRow(method == "lite", "Mô phỏng nhẹ", "Không cần tải thêm. Dùng giọng có sẵn bên dưới, chỉnh cao độ + âm sắc về gần mẫu. Mọi ngôn ngữ.", !running) { t.setMethod("lite") }
-                    MethodRow(method == "neural", "Thần kinh · Chatterbox", "Nhân bản thật, chỉ tiếng Anh. Rất nặng (cần RAM ≥ 8 GB).", !running) { t.setMethod("neural") }
+                    MethodRow(method == "neural", "Thần kinh", "Nhân bản thật bằng Pocket TTS (nhẹ) hoặc Chatterbox (tiếng Anh, nặng).", !running) { t.setMethod("neural") }
                     if (!neural) {
                         Text("Mức bám giọng mẫu: ${(strength * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
                         Slider(strength, { t.setStrength(it) }, valueRange = 0f..1f, enabled = !running)
-                    } else {
+                    } else if (chosenClone?.engine == TtsEngineKind.CHATTERBOX && chosenClone.variant != "turbo") {
                         Text("Độ biểu cảm: %.1f".format(exag), style = MaterialTheme.typography.bodyMedium)
                         Slider(exag, { t.setExaggeration(it) }, valueRange = 0.25f..1.5f, enabled = !running)
                     }
@@ -167,13 +169,13 @@ fun TtsScreen(vm: MainViewModel, goModels: () -> Unit) {
                     Text(if (neural) "Mô hình nhân bản" else if (clone) "Giọng gốc để mô phỏng" else "Giọng đọc", style = MaterialTheme.typography.titleMedium)
                     val list = if (neural) clones else presets
                     if (list.isEmpty()) {
-                        Text(if (neural) "Chưa tải Chatterbox." else "Chưa tải mô hình giọng đọc nào.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (neural) "Chưa tải mô hình nhân bản (Pocket TTS hoặc Chatterbox)." else "Chưa tải mô hình giọng đọc nào.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedButton(goModels) { Text("Tải mô hình") }
                     } else list.forEach { m ->
-                        ModelRow(m, activeModel?.id == m.id, !running) { t.selectModel(m) }
+                        ModelRow(m, activeModel?.id == m.id, !running) { if (neural) t.selectClone(m) else t.selectModel(m) }
                     }
                     val m = activeModel
-                    if (m != null && m.voices.isNotEmpty()) {
+                    if (m != null && !neural && m.voices.isNotEmpty()) {
                         val have = m.voices.filter { v -> File(vm.modelDirOf(m), "voice_${v.id}.bin").exists() }
                         val cur = voices[m.id] ?: t.voiceOf(m)
                         Text("Giọng", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))

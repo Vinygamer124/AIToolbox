@@ -18,6 +18,7 @@ import com.aitoolbox.app.tts.Dsp
 import com.aitoolbox.app.tts.RefAudio
 import com.aitoolbox.app.tts.TtsCatalog
 import com.aitoolbox.app.tts.TtsEngine
+import com.aitoolbox.app.tts.TtsEngineKind
 import com.aitoolbox.app.tts.TtsEngines
 import com.aitoolbox.app.tts.TtsKind
 import com.aitoolbox.app.tts.TtsOptions
@@ -124,8 +125,9 @@ class TtsService : Service() {
             if (spec == null) error("Chưa chọn mô hình")
             val store = ModelStore(this)
             if (!store.isInstalled(spec)) error("Mô hình chưa được tải")
-            if (mode == "neural" && spec.kind != TtsKind.CLONE) error("Mô hình này không nhân bản giọng")
+            if (mode == "neural" && !spec.canClone) error("Mô hình này không nhân bản giọng")
             if (mode != "neural" && spec.kind != TtsKind.PRESET) error("Hãy chọn mô hình giọng có sẵn")
+            if (mode == "lite" && spec.engine == TtsEngineKind.CHATTERBOX) error("Mô phỏng nhẹ cần mô hình nhẹ hơn Chatterbox")
             if (mode != "preset" && ref == null) error("Chưa chọn âm thanh giọng mẫu")
             var threads = prefs.threads
             if (perf.powerSaver) threads = maxOf(1, threads / 2)
@@ -135,12 +137,15 @@ class TtsService : Service() {
             update("Nạp mô hình…", 0)
 
             var refDecoded: RefAudio.Decoded? = null
-            if (mode != "preset") {
-                set { it.copy(message = "Đọc giọng mẫu…") }
-                refDecoded = RefAudio.decode(this, ref!!, if (mode == "neural") 10 else 20) { TtsState.cancel }
-            }
             val dir = store.dir(spec)
-            engine = if (mode == "neural") {
+            // Chatterbox ở chế độ "giọng có sẵn" dùng default_voice.wav làm giọng mẫu.
+            val builtIn = mode == "preset" && spec.engine == TtsEngineKind.CHATTERBOX
+            if (mode != "preset" || builtIn) {
+                set { it.copy(message = "Đọc giọng mẫu…") }
+                val src = if (builtIn) Uri.fromFile(File(dir, "default_voice.wav")) else ref!!
+                refDecoded = RefAudio.decode(this, src, if (mode == "lite") 20 else 10) { TtsState.cancel }
+            }
+            engine = if (mode == "neural" || builtIn) {
                 val r24 = Dsp.resample(refDecoded!!.pcm, refDecoded.sampleRate, 24000)
                 TtsEngines.create(spec, dir, threads, r24)
             } else TtsEngines.create(spec, dir, threads)

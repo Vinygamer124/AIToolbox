@@ -70,6 +70,9 @@ class TtsController(private val app: Application, private val scope: CoroutineSc
         else { _presetId.value = m.id; prefs.ttsPresetId = m.id }
     }
 
+    /** Chọn mô hình cho chế độ nhân bản thần kinh (Chatterbox / Turbo / Pocket). */
+    fun selectClone(m: TtsModelSpec) { _cloneId.value = m.id; prefs.ttsCloneId = m.id }
+
     fun onDownloaded(m: TtsModelSpec) {
         if (m.kind == TtsKind.CLONE) { if (_cloneId.value == null) selectModel(m) }
         else if (_presetId.value == null) selectModel(m)

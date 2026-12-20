@@ -147,6 +147,9 @@ Hai loại, chọn ở đầu tab; mô hình tải ở tab Mô hình → "Giọn
 |---|---|---|---|---|
 | Nhẹ | MMS-TTS int8 (VITS, theo ký tự) | `Xenova/mms-tts-<mã>` | ~40 MB/ngôn ngữ | vie, eng, fra, deu, spa, por, rus, kor, ind, tha, tur, hin, ara; một giọng mỗi ngôn ngữ; CC-BY-NC |
 | Vừa | MMS-TTS fp32 | cùng repo | ~145 MB | vie, eng |
+| Nhẹ | Pocket TTS English Tiny / Small / Medium | `btxev3/pocket-tts-onnx` | 30–55 MB | tiếng Anh, 10 giọng, nhanh hơn thời gian thực; CC-BY-4.0 |
+| Vừa | Pocket TTS English Standard + 14 gói ngôn ngữ (Pháp, Đức, Tây Ban Nha, Ý, Bồ, Hà Lan, Nhật, Hàn, Indonesia, Hindi, Thổ, Ba Lan, Séc, Hy Lạp) | cùng repo | ~150 MB/gói | chưa có tiếng Việt |
+| Nặng | Chatterbox Turbo q4 | `ResembleAI/chatterbox-turbo-ONNX` | ~800 MB | tiếng Anh, thẻ [laugh] [chuckle]…, giọng mặc định; MIT |
 | Nặng | Kokoro 82M int8 | `onnx-community/Kokoro-82M-v1.0-ONNX` | ~100 MB | tiếng Anh, 12 giọng Mỹ / Anh; Apache-2.0 |
 | Rất nặng | Kokoro 82M fp32 | cùng repo | ~335 MB | như trên, chất lượng cao nhất |
 
@@ -160,3 +163,10 @@ Hai loại, chọn ở đầu tab; mô hình tải ở tab Mô hình → "Giọn
 - **Chatterbox q4** (rất nặng, ~1,7 GB ước lượng, RAM ≥ 8 GB, chỉ tiếng Anh): `onnx-community/chatterbox-ONNX` gồm speech_encoder, embed_tokens, language_model (KV-cache), conditional_decoder. Giải mã ở giai đoạn riêng để giảm RAM đỉnh. Chỉ nhân bản giọng của chính bạn hoặc người đã đồng ý.
 
 **Chưa kiểm chứng** (code viết khi không có máy build / mạng): tên file và tensor của Chatterbox, vị trí position_ids / token [START] của tokenizer, sự tồn tại repo MMS từng ngôn ngữ, vocab Kokoro trong `tokenizer.json`. Lỗi 404 khi tải = sửa tên file trong `tts/TtsModels.kt`.
+
+
+### Cập nhật 2.1.1
+- **ONNX Runtime nâng 1.19.2 → 1.23.0**: sửa lỗi `GroupQueryAttention ... input size 11 not in range [7,9]` khi nạp `language_model_q4.onnx` của Chatterbox.
+- Màn "Xem thử phụ đề": bọc trong `Surface` nên màu chữ / nền theo giao diện Material của máy (trước đây chữ đen trên nền tối).
+- Thêm **Chatterbox Turbo q4** (giọng có sẵn, cũng nhân bản được) và **Pocket TTS** (Kyutai) nhiều kích thước và ngôn ngữ. Pocket đọc `bundle.json` để tự dựng danh sách trạng thái KV / Mimi; nhân bản qua `mimi_encoder`.
+- Mọi engine mới chưa chạy thử trên máy thật (không có thiết bị khi viết): tên tensor Pocket lấy từ session, thứ tự byte của file giọng `.bin` tự dò.

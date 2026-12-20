@@ -24,7 +24,13 @@ class ChatterboxEngine(
     private val dir: File,
     private val threads: Int,
     ref24k: FloatArray,
+    private val turbo: Boolean = false,
 ) : TtsEngine {
+    /** Tên file theo thư mục mô hình (có hậu tố _q4… tuỳ bản đã tải). */
+    private fun find(prefix: String): String =
+        dir.listFiles { f -> f.name.startsWith(prefix) && f.name.endsWith(".onnx") }?.minByOrNull { it.name.length }?.name
+            ?: error("Thiếu file $prefix*.onnx")
+
     override val sampleRate = 24000
     private val env = OrtEnvironment.getEnvironment()
     private val tok = BpeTokenizer(File(dir, "tokenizer.json"))
@@ -47,7 +53,7 @@ class ChatterboxEngine(
     }
 
     private fun encodeReference(): Cond {
-        val se = session("speech_encoder.onnx")
+        val se = session(find("speech_encoder"))
         try {
             val inp = OnnxTensor.createTensor(env, FloatBuffer.wrap(ref), longArrayOf(1, ref.size.toLong()))
             try {
@@ -122,14 +128,16 @@ class ChatterboxEngine(
 
         // ---- Giai đoạn A: sinh token tiếng cho từng câu (nạp embed + LM, xong thì giải phóng) ----
         val speech = ArrayList<IntArray>()
-        val emb = session("embed_tokens.onnx")
-        val lm = session("language_model_q4.onnx")
+        val emb = session(find("embed_tokens"))
+        val lm = session(find("language_model"))
         try {
             val pastNames = lm.inputNames.filter { it.startsWith("past_key_values.") }.sortedWith(
                 compareBy({ Regex("\\.(\\d+)\\.").find(it)!!.groupValues[1].toInt() }, { if (it.endsWith(".key")) 0 else 1 })
             )
             if (pastNames.isEmpty()) error("language_model không có KV-cache (past_key_values.*)")
-            val pastShape = (lm.inputInfo[pastNames.first()]!!.info as ai.onnxruntime.TensorInfo).shape
+            val pastInfo = lm.inputInfo[pastNames.first()]!!.info as ai.onnxruntime.TensorInfo
+            if (pastInfo.type == OnnxJavaType.FLOAT16) error("Bản fp16 / q4f16 chưa hỗ trợ trên CPU: hãy dùng bản q4")
+            val pastShape = pastInfo.shape
             val heads = pastShape.getOrElse(1) { 16 }.let { if (it > 0) it else 16 }
             val hdim = pastShape.getOrElse(3) { 64 }.let { if (it > 0) it else 64 }
             val hidden = cond.condShape.last().toInt()
@@ -203,7 +211,7 @@ class ChatterboxEngine(
 
         // ---- Giai đoạn B: token tiếng → sóng âm ----
         onProgress(0.8f, "Tạo âm thanh…")
-        val dec = session("conditional_decoder.onnx")
+        val dec = session(find("conditional_decoder"))
         val out = ArrayList<FloatArray>()
         var total = 0
         try {
@@ -215,9 +223,11 @@ class ChatterboxEngine(
                 if (shouldStop()) error("Đã huỷ")
                 if (toksI.isEmpty()) continue
                 onProgress(0.8f + 0.2f * ci / speech.size, "Tạo âm thanh câu ${ci + 1}/${speech.size}…")
-                val all = LongArray(cond.promptTok.size + toksI.size)
+                val tail = if (turbo) 3 else 0               // Turbo: thêm 3 token im lặng ở cuối
+                val all = LongArray(cond.promptTok.size + toksI.size + tail)
                 System.arraycopy(cond.promptTok, 0, all, 0, cond.promptTok.size)
                 for (i in toksI.indices) all[cond.promptTok.size + i] = toksI[i].toLong()
+                for (i in 0 until tail) all[cond.promptTok.size + toksI.size + i] = SILENCE_TOKEN.toLong()
                 val tT = OnnxTensor.createTensor(env, LongBuffer.wrap(all), longArrayOf(1, all.size.toLong()))
                 val tE = OnnxTensor.createTensor(env, FloatBuffer.wrap(cond.xvec), cond.xvecShape)
                 val tF = OnnxTensor.createTensor(env, FloatBuffer.wrap(cond.feat), cond.featShape)
@@ -259,6 +269,7 @@ class ChatterboxEngine(
     private companion object {
         const val START_SPEECH = 6561
         const val STOP_SPEECH = 6562
+        const val SILENCE_TOKEN = 4299
         const val REP_PENALTY = 1.2f
         const val TEMPERATURE = 0.8f
         const val TOP_P = 0.95

@@ -70,16 +70,23 @@ object Catalog {
         Category(
             CatId.TTS, "Giọng đọc (Text To Speech)", "Đọc văn bản thành giọng nói, từ nhẹ đến nặng. Hai loại: giọng có sẵn và nhân bản giọng",
             buildList {
-                add(SubCategory("Giọng có sẵn · Nhẹ", "Gói ngôn ngữ MMS int8, mỗi ngôn ngữ một giọng cố định, có tiếng Việt. Tải gói nào dùng gói đó",
+                add(SubCategory("Giọng có sẵn · Nhẹ · MMS", "Gói ngôn ngữ MMS int8, mỗi ngôn ngữ một giọng cố định, có tiếng Việt. Tải gói nào dùng gói đó",
                     TtsCatalog.light))
-                add(SubCategory("Giọng có sẵn · Vừa", "MMS bản đầy đủ fp32, ít méo hơn, nặng gấp ~4 lần", TtsCatalog.medium))
-                add(SubCategory("Giọng có sẵn · Nặng", "Kokoro 82M (tiếng Anh): nhiều giọng nam / nữ Mỹ, Anh, tự nhiên nhất", listOf(TtsCatalog.kokoroInt8)))
+                add(SubCategory("Giọng có sẵn · Nhẹ · Pocket TTS tiếng Anh", "Tiny / Small / Medium: nhỏ nhất, nhanh hơn thời gian thực, 10 giọng có sẵn, kèm bộ mã hoá giọng để nhân bản",
+                    TtsCatalog.pocketEnglish.take(3)))
+                add(SubCategory("Giọng có sẵn · Vừa", "MMS fp32 (ít méo hơn) và Pocket TTS English Standard (tự nhiên nhất của Pocket)",
+                    TtsCatalog.medium + TtsCatalog.pocketEnglish.last()))
+                add(SubCategory("Giọng có sẵn · Pocket TTS · gói ngôn ngữ", "Pháp, Đức, Tây Ban Nha, Ý, Bồ Đào Nha, Hà Lan, Nhật, Hàn, Indonesia, Hindi, Thổ Nhĩ Kỳ, Ba Lan, Séc, Hy Lạp (chưa có tiếng Việt)",
+                    TtsCatalog.pocketLanguages))
+                add(SubCategory("Giọng có sẵn · Nặng", "Kokoro 82M (nhiều giọng Mỹ / Anh) và Chatterbox Turbo (có thẻ cảm xúc [laugh]…)",
+                    listOf(TtsCatalog.kokoroInt8, TtsCatalog.chatterboxTurbo)))
                 add(SubCategory("Giọng có sẵn · Rất nặng", "Kokoro bản fp32, chất lượng cao nhất, cần RAM lớn", listOf(TtsCatalog.kokoroFp32)))
                 if (TtsCatalog.custom.isNotEmpty())
                     add(SubCategory("Gói ngôn ngữ của bạn", "Gói MMS thêm từ repo Hugging Face riêng", TtsCatalog.custom.toList()))
                 add(SubCategory("Nhân bản giọng · Nhẹ", "\"Mô phỏng giọng\" có sẵn trong app (không cần tải): dùng một giọng có sẵn ở trên rồi chỉnh cao độ và âm sắc về gần giọng mẫu. Chỉ gần giống, không phải nhân bản thật",
                     emptyList()))
-                add(SubCategory("Nhân bản giọng · Rất nặng", "Chatterbox: nhân bản thần kinh từ 5–10 giây giọng mẫu, tiếng Anh", TtsCatalog.cloneModels))
+                add(SubCategory("Nhân bản giọng · Thần kinh", "Pocket TTS (nhẹ) và Chatterbox Turbo đã tải ở trên đều nhân bản được từ âm thanh mẫu. Dưới đây là Chatterbox gốc 500M",
+                    TtsCatalog.cloneModels))
             },
         ),
     )

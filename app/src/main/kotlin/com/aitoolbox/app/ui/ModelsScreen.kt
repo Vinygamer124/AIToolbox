@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.rounded.Spellcheck
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Delete
@@ -59,6 +60,7 @@ import com.aitoolbox.app.ocr.OcrModelSpec
 import com.aitoolbox.app.ocr.OcrRole
 
 private fun iconOf(id: CatId): ImageVector = when (id) {
+    CatId.GRAMMAR -> Icons.Rounded.Spellcheck
     CatId.SPEECH -> Icons.Rounded.RecordVoiceOver
     CatId.SEPARATE -> Icons.Rounded.GraphicEq
     CatId.OCR -> Icons.Rounded.TextFields

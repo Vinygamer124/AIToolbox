@@ -3,6 +3,7 @@ package com.aitoolbox.app.catalog
 import com.aitoolbox.app.asr.EngineKind
 import com.aitoolbox.app.asr.ModelCatalog
 import com.aitoolbox.app.asr.RemoteModel
+import com.aitoolbox.app.grammar.GrammarCatalog
 import com.aitoolbox.app.image.ImageCatalog
 import com.aitoolbox.app.image.ImageTask
 import com.aitoolbox.app.ocr.OcrCatalog
@@ -10,7 +11,7 @@ import com.aitoolbox.app.sep.SepCatalog
 import com.aitoolbox.app.tts.TtsCatalog
 import com.aitoolbox.app.tts.TtsTier
 
-enum class CatId { SPEECH, SEPARATE, OCR, IMAGE, TTS }
+enum class CatId { SPEECH, SEPARATE, OCR, IMAGE, TTS, GRAMMAR }
 
 data class SubCategory(val title: String, val note: String, val models: List<RemoteModel>)
 data class Category(val id: CatId, val title: String, val note: String, val subs: List<SubCategory>) {
@@ -20,6 +21,10 @@ data class Category(val id: CatId, val title: String, val note: String, val subs
 /** Danh mục → danh mục con → mô hình, dùng cho tab Mô hình. */
 object Catalog {
     val categories: List<Category> get() = listOf(
+        Category(
+            CatId.GRAMMAR, "Ngữ pháp và chính tả", "Gạch chân và sửa lỗi ngay trên máy",
+            listOf(SubCategory("Kiểm tra văn bản", "Tiếng Anh và tiếng Việt", GrammarCatalog.all)),
+        ),
         Category(
             CatId.SPEECH, "Giọng nói → phụ đề", "Nhận dạng giọng nói (Whisper, Wav2Vec2) để tạo file .srt",
             listOf(

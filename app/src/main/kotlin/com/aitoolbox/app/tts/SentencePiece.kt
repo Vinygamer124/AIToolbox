@@ -49,6 +49,9 @@ class SentencePiece(file: File) {
         }
     }
 
+    fun decode(ids: List<Int>): String = ids.filter { it in pieces.indices && types[it] != 3 && it != unkId }
+        .joinToString("") { pieces[it] }.replace('▁', ' ').trim()
+
     fun encode(text: String): IntArray {
         val norm = Normalizer.normalize(text, Normalizer.Form.NFKC).trim().replace(Regex("\\s+"), " ")
         if (norm.isEmpty()) return IntArray(0)

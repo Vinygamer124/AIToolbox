@@ -3,6 +3,12 @@ package com.aitoolbox.app.ui
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Spellcheck
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,8 +54,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -81,34 +85,56 @@ private fun fmt(sec: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
 }
 
+private val TOOLS = listOf(
+    "Phụ đề" to Icons.Rounded.Subtitles, "Tách âm" to Icons.Rounded.GraphicEq,
+    "Nhận chữ" to Icons.Rounded.TextFields, "Ảnh" to Icons.Rounded.AutoFixHigh,
+    "Giọng đọc" to Icons.Rounded.VolumeUp, "Ngữ pháp" to Icons.Rounded.Spellcheck,
+)
+private const val MODELS = 6
+private const val SETTINGS = 7
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppRoot(vm: MainViewModel) {
-    var tab by remember { mutableIntStateOf(0) }
+    var page by rememberSaveable { mutableIntStateOf(-1) } // -1 = trang chủ
     val preview by vm.preview.collectAsStateWithLifecycle()
     BackHandler(enabled = preview != null) { vm.openPreview(false) }
     preview?.let { pd -> PreviewScreen(vm, pd) { vm.openPreview(false) }; return }
+    BackHandler(enabled = page != -1) { page = -1 }
 
     Scaffold(
-        bottomBar = {
-            NavigationBar {
-                NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Rounded.Subtitles, null) }, label = { Text("Phụ đề") }, alwaysShowLabel = false)
-                NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Rounded.GraphicEq, null) }, label = { Text("Tách âm") }, alwaysShowLabel = false)
-                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Rounded.TextFields, null) }, label = { Text("Nhận chữ") }, alwaysShowLabel = false)
-                NavigationBarItem(tab == 3, { tab = 3 }, { Icon(Icons.Rounded.AutoFixHigh, null) }, label = { Text("Ảnh") }, alwaysShowLabel = false)
-                NavigationBarItem(tab == 4, { tab = 4 }, { Icon(Icons.Rounded.VolumeUp, null) }, label = { Text("Giọng đọc") }, alwaysShowLabel = false)
-                NavigationBarItem(tab == 5, { tab = 5 }, { Icon(Icons.Rounded.Memory, null) }, label = { Text("Mô hình") }, alwaysShowLabel = false)
-                NavigationBarItem(tab == 6, { tab = 6 }, { Icon(Icons.Rounded.Settings, null) }, label = { Text("Hiệu năng") }, alwaysShowLabel = false)
-            }
+        topBar = {
+            TopAppBar(
+                title = { Text(when (page) { -1 -> "AI Toolbox"; MODELS -> "Mô hình"; SETTINGS -> "Hiệu năng"; else -> TOOLS[page].first }) },
+                navigationIcon = { if (page != -1) IconButton({ page = -1 }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Quay lại") } },
+                actions = {
+                    if (page == -1) {
+                        IconButton({ page = MODELS }) { Icon(Icons.Rounded.Memory, "Mô hình") }
+                        IconButton({ page = SETTINGS }) { Icon(Icons.Rounded.Settings, "Hiệu năng") }
+                    }
+                },
+            )
         }
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            when (tab) {
-                0 -> HomeScreen(vm) { tab = 5 }
-                1 -> SeparateScreen(vm) { tab = 0 }
-                2 -> OcrScreen(vm) { tab = 5 }
-                3 -> ImageScreen(vm) { tab = 5 }
-                4 -> TtsScreen(vm) { tab = 5 }
-                5 -> ModelsScreen(vm)
+            val goModels = { page = MODELS }
+            when (page) {
+                -1 -> LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
+                    items(TOOLS.size) { i ->
+                        ListItem(
+                            headlineContent = { Text(TOOLS[i].first, style = MaterialTheme.typography.titleMedium) },
+                            leadingContent = { Icon(TOOLS[i].second, null, tint = MaterialTheme.colorScheme.primary) },
+                            modifier = Modifier.clickable { page = i }.padding(horizontal = 8.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+                0 -> HomeScreen(vm, goModels)
+                1 -> SeparateScreen(vm) { page = 0 }
+                2 -> OcrScreen(vm, goModels)
+                3 -> ImageScreen(vm, goModels)
+                4 -> TtsScreen(vm, goModels)
+                5 -> GrammarScreen(vm, goModels)
+                MODELS -> ModelsScreen(vm)
                 else -> SettingsScreen(vm)
             }
         }
